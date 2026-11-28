@@ -62,6 +62,13 @@ test('See face-down: a second finger on the chip shows faces and logs one peek; 
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
 
+  // a pause peeks at the card's details: the chip must not sit on top of its text
+  await expect(page.getByTestId('loupe-details')).toBeVisible({ timeout: 3000 });
+  const cb = (await chip.boundingBox())!;
+  const db = (await page.getByTestId('loupe-details').boundingBox())!;
+  const overlap = cb.x < db.x + db.width && cb.x + cb.width > db.x && cb.y < db.y + db.height && cb.y + cb.height > db.y;
+  expect(overlap, `chip ${JSON.stringify(cb)} details ${JSON.stringify(db)}`).toBe(false);
+
   // the second finger taps the chip while the first keeps scrubbing
   const at = centerOf((await chip.boundingBox())!);
   await touch('touchStart', [f({ x: c.x + 90, y: c.y }), f(at, 2)]);

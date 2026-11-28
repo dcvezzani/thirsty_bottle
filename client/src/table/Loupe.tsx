@@ -114,32 +114,6 @@ export function Loupe({ view }: { view: TableView }) {
           </button>
         </div>
       )}
-      {showChip && !stay && (
-        <button
-          className={`loupe-chip${faceDownOn ? ' on' : ''}`}
-          aria-pressed={faceDownOn}
-          data-testid="see-face-down"
-          // a second finger taps it during a scrub; it handles its own tap so the loupe's view toggle does not also run
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            chipTap.current = { id: e.pointerId, t: performance.now(), x: e.clientX, y: e.clientY };
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-              /* ignore */
-            }
-          }}
-          onPointerUp={(e) => {
-            e.stopPropagation();
-            const d = chipTap.current;
-            chipTap.current = null;
-            if (d && d.id === e.pointerId && isQuickTap(d, { t: performance.now(), x: e.clientX, y: e.clientY })) void toggleFaceDown(view, zone.id);
-          }}
-          onPointerCancel={() => (chipTap.current = null)}
-        >
-          See face-down
-        </button>
-      )}
       <div className={`loupe-body ${showDetails ? 'details' : ''}`}>
         {trueView ? (
           <div className="loupe-true" data-testid="loupe-true" style={{ width: cardH, height: cardH }}>
@@ -169,7 +143,35 @@ export function Loupe({ view }: { view: TableView }) {
           </div>
         )}
       </div>
-      <div className="loupe-cap small-text">{title}</div>
+      <div className="loupe-foot">
+        <div className="loupe-cap small-text">{title}</div>
+        {showChip && !stay && (
+          <button
+            className={`loupe-chip${faceDownOn ? ' on' : ''}`}
+            aria-pressed={faceDownOn}
+            data-testid="see-face-down"
+            // a second finger taps it during a scrub; it handles its own tap so the loupe's view toggle does not also run
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              chipTap.current = { id: e.pointerId, t: performance.now(), x: e.clientX, y: e.clientY };
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                /* ignore */
+              }
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              const d = chipTap.current;
+              chipTap.current = null;
+              if (d && d.id === e.pointerId && isQuickTap(d, { t: performance.now(), x: e.clientX, y: e.clientY })) void toggleFaceDown(view, zone.id);
+            }}
+            onPointerCancel={() => (chipTap.current = null)}
+          >
+            See face-down
+          </button>
+        )}
+      </div>
     </div>
   );
 }
