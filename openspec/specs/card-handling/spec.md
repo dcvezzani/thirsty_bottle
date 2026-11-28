@@ -691,19 +691,19 @@ The card SHALL fill the loupe's height up to the width available. Details SHALL 
 - **THEN** the card in the loupe is as tall as the loupe leaves room for, not capped at a small size
 
 ### Requirement: Scrub a pile in place
-A sideways slide on a pile SHALL fan the pile out into a spread in place and scrub through every card with the loupe, top card first. The card shown SHALL follow how far the finger has travelled, not where it is: slow movement steps card by card and fast movement covers the pile, so that any card can be reached. The pile SHALL collapse when the finger lifts, unless the player's Card loupe preference is "Stay open". Scrubbing SHALL NOT change the cards, their order or their faces for anyone.
+A sideways slide on a pile SHALL fan the pile out across the full width of the board and scrub through every card with the loupe, the top card at the left end and the last at the right end. The card under the finger SHALL be the one shown, highlighted in the fan, so the whole pile can be scrubbed in one slide however big it is. The pile SHALL collapse when the finger lifts, unless the Card loupe preference is "Stay open", and a scrub SHALL NOT change the cards.
 
 #### Scenario: Slide across a pile
 - **WHEN** a player slides sideways across a pile of 30 cards
-- **THEN** the pile fans out in place, each card in turn appears in the loupe, and on release the pile collapses with its order and faces unchanged
+- **THEN** the pile fans out across the board, each card in turn appears in the loupe as the finger passes it, and on release the pile collapses with its order and faces unchanged
 
 #### Scenario: Slow movement steps card by card
-- **WHEN** a player slides slowly across a pile of 52 cards
-- **THEN** the loupe moves about one card for every 12 px of finger travel, so any single card can be reached
+- **WHEN** a player moves the finger within the lens of a pile of 52 cards
+- **THEN** each step of about 15 px moves the loupe by one card, so any single card can be chosen
 
 #### Scenario: A fast sweep covers the pile
-- **WHEN** a player sweeps quickly across the width of the screen over a pile of 52 cards
-- **THEN** the scrub passes through the whole pile, and slowing down at the end lets the player settle on a card exactly
+- **WHEN** a player slides across the width of the board over a pile of 52 cards
+- **THEN** the loupe passes through the whole pile, from the first card at the left end to the last card at the right end
 
 #### Scenario: Pull still takes the top card
 - **WHEN** a player pulls up or out from a pile instead of sliding sideways
@@ -735,3 +735,48 @@ While scrubbing a pile that has cards the player cannot see, the loupe SHALL off
 #### Scenario: No chip where it cannot work
 - **WHEN** the pile has no cards the player cannot see, or the player is a spectator, or the pile is another player's own
 - **THEN** the loupe shows no "See face-down" chip
+
+### Requirement: Piles open under a held drag
+While a player carries cards, holding still over a pile that has cards for about 300 ms SHALL fan the pile out in place with a gap showing where the cards would land. The gap SHALL start at the top slot and then follow how far the finger travels, slowly for one slot at a time and quickly to cover the pile. Releasing SHALL drop the cards at that depth, counted from the top, and the pile SHALL collapse. Releasing before the hold, or over an empty pile, SHALL drop the cards on top.
+
+#### Scenario: Drop into the middle of a pile
+- **WHEN** a player carries a card over a pile of 30 cards, holds for 300 ms, slides to a slot in the middle and releases
+- **THEN** the card is inserted at that depth in the pile and the pile collapses
+
+#### Scenario: Release without moving
+- **WHEN** a player holds a carried card over a pile until it fans out and releases without moving the finger
+- **THEN** the card is dropped on top of the pile
+
+#### Scenario: Slow movement steps one slot at a time
+- **WHEN** a player moves the finger slowly after the pile has fanned out
+- **THEN** the gap moves about one slot for every 12 px of finger travel at ordinary speeds, up to about 800 px/s, so any single slot can be chosen; only a real flick covers the pile
+
+#### Scenario: Pass over a pile
+- **WHEN** a player drags a card across a pile without holding still
+- **THEN** the pile does not fan out and a drop lands on top
+
+#### Scenario: Return a card to its own pile
+- **WHEN** a player lifts a card from a pile and drops it back into the same pile at a chosen slot
+- **THEN** the slot is counted in the pile without the lifted card, and the card ends up there
+
+### Requirement: The loupe follows the drop gap
+While a carried card is held over an open pile, the loupe SHALL show the card at the gap, the one the dropped cards will sit directly above (the last card for the bottom slot), following it as the gap moves, and it SHALL go away with the drop or when the drag leaves the pile. The mouse does not get the loupe.
+
+#### Scenario: The loupe follows the gap
+- **WHEN** a player holds a carried card over a pile until it fans out and then moves the gap down the pile
+- **THEN** the loupe shows the card at the gap, starting with the top card, and follows it card by card
+
+### Requirement: A lens refines a pile scrub
+While a pile is scrubbed, the cards around a pinned point SHALL have wide slots, about 15 px each and about six cards across, and the other cards SHALL be compressed so the whole pile still spans the board. The lens SHALL be pinned where the finger presses and pinned again where the finger rests for about 300 ms. No slot SHALL be narrower than 2 px, so a pile too big for the width gets a smaller lens.
+
+#### Scenario: Fine-tune inside the lens
+- **WHEN** a player presses on a pile and moves the finger a short way
+- **THEN** each step of about 15 px near where it pressed moves the loupe by one card
+
+#### Scenario: Rest to re-pin
+- **WHEN** a player slides to the far end of the pile and rests the finger for 300 ms
+- **THEN** the lens settles under the finger and further small movements step one card at a time there
+
+#### Scenario: A very large pile
+- **WHEN** a pile has more cards than the board can show at 2 px each outside a full lens
+- **THEN** the lens is smaller and no card is narrower than 2 px
