@@ -4,9 +4,12 @@ import { useTable } from '../store/table';
 import { predictMove } from '../store/predict';
 import { useUI, type DropTarget } from './ui';
 import { EdgeScroller, bandSpeed } from './edgeScroll';
+import { pointInRect } from './pileDrop';
 
 /** Drop-target resolvers registered by rendered zones: client point → insertion index / free position. */
 export const dropRegistry = new Map<string, (x: number, y: number) => { index?: number; pos?: { x: number; y: number } }>();
+/** pile-drop-lens: pins an open pile's lens again at the finger's x (called when the carrying finger rests). */
+export const pinRegistry = new Map<string, (x: number) => void>();
 
 /** The pointer type of the latest press anywhere (a drag does not carry its own): the loupe is for touch and pen. */
 let lastPointer = 'touch';
@@ -36,7 +39,20 @@ function broadcast(x: number, y: number, end = false) {
   getSocket()?.send({ t: 'table.drag', tableId: t.tableId, handles: d.handles, x: p.x, y: p.y, ...(end ? { end: true } : {}) });
 }
 
+/** The fan overlay's rectangle of the pile that is open for a drop, if any. */
+function openFanRect(): { id: string; rect: DOMRect } | null {
+  const open = useUI.getState().openZone;
+  if (!open) return null;
+  const fan = document.querySelector<HTMLElement>(`.pile-fan[data-fan-zone="${CSS.escape(open.id)}"]`);
+  return fan ? { id: open.id, rect: fan.getBoundingClientRect() } : null;
+}
+
 export function targetAt(x: number, y: number): DropTarget {
+  // pile-drop-lens: a finger in the open pile's fan row keeps the drop on that pile, even over a neighbouring zone
+  const fan = openFanRect();
+  if (fan && useUI.getState().drag && pointInRect(fan.rect, x, y, OPEN_EXIT_MARGIN)) {
+    return { kind: 'zone', zone: fan.id, ...(dropRegistry.get(fan.id)?.(x, y) ?? {}) };
+  }
   const els = document.elementsFromPoint(x, y) as HTMLElement[];
   for (const el of els) {
     const seat = el.closest<HTMLElement>('[data-drop-seat]');
@@ -99,6 +115,7 @@ export function openable(id: string) {
   return !!document.querySelector(`.zone.zone-spread.w-fit[data-drop-zone="${q}"]`) || !!document.querySelector(`.zone.zone-pile:not([data-count="0"])[data-drop-zone="${q}"]`);
 }
 
+let pinnedFor = -1;
 function dwellTick() {
   const d = useUI.getState().drag;
   if (!d) return stopDwell();
@@ -107,13 +124,20 @@ function dwellTick() {
   const open = useUI.getState().openZone;
   if (open) {
     // stays open until the finger has clearly left the zone, so shifting neighbours cannot make it flicker
+    // (a pile open for a drop is as wide as its fan: the finger has to leave the fan's row)
+    const fan = openFanRect();
     const el = document.querySelector(`[data-drop-zone="${CSS.escape(open.id)}"]`);
-    const r = el?.getBoundingClientRect();
-    const inside = !!r && d.x >= r.left - OPEN_EXIT_MARGIN && d.x <= r.right + OPEN_EXIT_MARGIN && d.y >= r.top - OPEN_EXIT_MARGIN && d.y <= r.bottom + OPEN_EXIT_MARGIN;
+    const r = fan?.rect ?? el?.getBoundingClientRect();
+    const inside = !!r && pointInRect(r, d.x, d.y, OPEN_EXIT_MARGIN);
     if (!inside && !open.pinned) useUI.setState({ openZone: null });
+    // pile-drop-lens: a rest pins the pile's lens again under the finger
+    else if (fan && now - rest.t >= OPEN_DWELL_MS && pinnedFor !== rest.t) {
+      pinnedFor = rest.t;
+      pinRegistry.get(open.id)?.(d.x);
+    }
   }
   if (now - rest.t >= OPEN_DWELL_MS && d.over?.kind === 'zone' && d.over.zone !== open?.id && openable(d.over.zone)) {
-    useUI.setState({ openZone: { id: d.over.zone, pinned: false, from: { x: d.x, t: now } } });
+    useUI.setState({ openZone: { id: d.over.zone, pinned: false } });
     // evaluate the target now that the zone is open (a resting finger sends no move): the gap and the loupe show at once
     const cur = useUI.getState().drag;
     if (cur) useUI.setState({ drag: { ...cur, over: targetAt(cur.x, cur.y) } });
@@ -127,6 +151,7 @@ function stopDwell() {
 export function startDrag(handles: string[], fromZone: string, x: number, y: number) {
   useUI.setState({ drag: { handles, fromZone, x, y, over: null }, preview: null, loupe: null, viewed: null });
   rest = { x, y, t: performance.now() };
+  pinnedFor = -1;
   stopDwell();
   dwellTimer = setInterval(dwellTick, 60);
   broadcast(x, y);
@@ -146,8 +171,9 @@ function closeAfterDrag(droppedInto: string | null) {
   stopDwell();
   const open = useUI.getState().openZone;
   if (open && !(open.pinned && open.id === droppedInto)) useUI.setState({ openZone: null });
-  // pile-drop-slot: the loupe that followed the gap goes with the drag (no scrub is running during a one-finger drag)
+  // pile-drop-lens: the lens and the loupe that followed the slot go with the drag (no scrub is running during a one-finger drag)
   const st = useUI.getState();
+  if (st.dropLens) useUI.setState({ dropLens: null });
   if (st.loupe && !st.viewed) useUI.setState({ preview: null, loupe: null });
 }
 

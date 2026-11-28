@@ -203,7 +203,7 @@ function TableScreen({ view }: { view: TableView }) {
   const boardSize = useBoardSize(boardRef, zoom);
   const arranging = useUI((s) => s.arranging) && view.me.isHost;
   const openZone = useUI((s) => s.openZone);
-  const rows = boardSize ? flowRows(shared.map((z) => ({ id: z.id, layout: z.layout, width: z.width, newRow: z.newRow, padX: zonePad(z).x })), boardSize.w, boardSize.cardW, openZone?.id) : [];
+  const rows = boardSize ? flowRows(shared.map((z) => ({ id: z.id, layout: z.layout, width: z.width, newRow: z.newRow, padX: zonePad(z).x })), boardSize.w, boardSize.cardW, openZone && shared.find((z) => z.id === openZone.id)?.layout !== 'pile' ? openZone.id : undefined) : [];
   const zoneById = new Map(shared.map((z) => [z.id, z]));
   const active = view.seats.find((s) => s.id === view.turn.active);
   const myTurn = view.mode === 'turn' && view.turn.active === view.me.seatId;

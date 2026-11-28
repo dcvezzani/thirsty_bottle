@@ -17,3 +17,8 @@ export function slotToIndex(cards: { h: string }[], carried: ReadonlySet<string>
   }
   return cards.length;
 }
+
+/** pile-drop-lens: whether a point is inside a rectangle grown by a margin (the fan's row, which keeps a drop on its pile). */
+export function pointInRect(r: { left: number; right: number; top: number; bottom: number }, x: number, y: number, margin = 0): boolean {
+  return x >= r.left - margin && x <= r.right + margin && y >= r.top - margin && y <= r.bottom + margin;
+}

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { slotCount, slotToIndex } from './pileDrop';
+import { pointInRect, slotCount, slotToIndex } from './pileDrop';
 import { openable } from './drag';
-import { RelativeScrub } from './scrubGain';
+import { createLens, uniformIndex } from './scrubLens';
 
 const cards = (...hs: string[]) => hs.map((h) => ({ h }));
 
@@ -31,27 +31,25 @@ describe('pile drop slots (2.1)', () => {
     expect(c.findIndex((x) => x.h === 'b')).toBe(index - before);
   });
 
-  it('the slot follows travel, starts on top and stays within the pile', () => {
+  it('the slot is the one under the finger through the lens: the left end is the top, the right end the bottom, steps of 15 px are one slot', () => {
+    const left = 6;
+    const width = 363;
     const c = cards(...Array.from({ length: 30 }, (_, i) => `c${i}`));
-    const n = slotCount(c, new Set());
-    const rs = new RelativeScrub(n, 0, { x: 100, t: 0 }, 375);
-    expect(slotToIndex(c, new Set(), rs.update({ x: 100, t: 20 }))).toBe(0); // no movement: on top
-    let x = 100;
-    let t = 20;
-    let slot = 0;
-    for (let i = 0; i < 6; i++) {
-      x += 4; // slow: 24 px at 0.05 px/ms
-      t += 80;
-      slot = rs.update({ x, t });
-    }
-    expect(slot).toBeGreaterThanOrEqual(1);
-    expect(slot).toBeLessThanOrEqual(3);
-    for (let i = 0; i < 40; i++) {
-      x += 30; // a fast sweep far past the end
-      t += 12;
-      slot = rs.update({ x, t });
-    }
-    expect(slotToIndex(c, new Set(), slot)).toBe(30);
+    const carried = new Set(['c4']);
+    const n = slotCount(c, carried); // 29 staying cards + the bottom
+    expect(n).toBe(30);
+    const x0 = left + 200;
+    const lens = createLens(n, left, width, { x: x0, card: uniformIndex(n, left, width, x0) });
+    // the whole pile in one slide, ends included
+    expect(slotToIndex(c, carried, lens.indexAt(left))).toBe(0);
+    expect(slotToIndex(c, carried, lens.indexAt(left + width - 1))).toBe(30); // after the last card: the bottom
+    // inside the lens each 15 px is one slot
+    const s0 = lens.indexAt(x0);
+    expect(lens.indexAt(x0 + 15)).toBe(s0 + 1);
+    expect(lens.indexAt(x0 - 15)).toBe(s0 - 1);
+    // and the index in the full list never lands on the carried card's own place twice
+    const idx = [s0 - 1, s0, s0 + 1].map((s) => slotToIndex(c, carried, s));
+    expect(new Set(idx).size).toBe(3);
   });
 });
 
@@ -90,5 +88,17 @@ describe('which zones open under a held drag (1.1)', () => {
     expect(openable('c1')).toBe(false);
     expect(openable('f1')).toBe(false);
     expect(openable('s2')).toBe(false);
+  });
+});
+
+describe('the fan row keeps a drop on its pile (1.1)', () => {
+  const rect = { left: 6, right: 369, top: 100, bottom: 190 };
+  it('a point inside the row, or within the margin of it, is in', () => {
+    expect(pointInRect(rect, 200, 140)).toBe(true);
+    expect(pointInRect(rect, 300, 195, 16)).toBe(true);
+  });
+  it('a point outside the row closes the pile', () => {
+    expect(pointInRect(rect, 200, 230, 16)).toBe(false);
+    expect(pointInRect(rect, 400, 140, 16)).toBe(false);
   });
 });

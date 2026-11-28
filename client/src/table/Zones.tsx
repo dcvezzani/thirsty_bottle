@@ -6,7 +6,7 @@ import { endFaceDown } from './pileFaceDown';
 import { ColumnZone } from './ColumnZone';
 import { ZoneGesture } from './gestures';
 import { useUI, zoneLabel } from './ui';
-import { cancelDrag, dropRegistry, endDrag, lastPointerType, moveDrag, startDrag } from './drag';
+import { cancelDrag, dropRegistry, endDrag, lastPointerType, moveDrag, pinRegistry, startDrag } from './drag';
 import { isBoardPanning, onCancelCardGestures } from './pan';
 import type { FlowItem } from './flow';
 import { useZoneHeader } from './headerScrub';
@@ -14,8 +14,7 @@ import { registerHeader } from './scrubStrip';
 import { zoneFocusCard } from './focusCard';
 import { pileCorner, pileShown, zonePad } from './rotation';
 import { quickFlip } from './flip';
-import { RelativeScrub } from './scrubGain';
-import { slotCount, slotToIndex } from './pileDrop';
+import { slotToIndex } from './pileDrop';
 import { createLens, uniformIndex, type Lens } from './scrubLens';
 
 function vibrate(ms: number) {
@@ -77,8 +76,6 @@ export function Pile({
   const anchor = useRef<{ left: number; top: number } | null>(null);
   /** pile-scrub-lens: the lens this press maps through, pinned at the press and again at each rest. */
   const lens = useRef<Lens | null>(null);
-  /** pile-drop-slot: the gap's travel while a carried card is held over this open pile. */
-  const dropRel = useRef<RelativeScrub | null>(null);
   /** pile-drop-slot: the loupe is up for this drop (it shows the card at the gap), and the card it last showed. */
   const dropLoupe = useRef<string | null>(null);
   const lastPreview = useRef<string | null>(null);
@@ -190,33 +187,37 @@ export function Pile({
       g.cancelTap();
     };
   }, [g]);
-  // pile-drop-slot: while a carried card is held over this pile and it has opened, the drop slot follows how far the finger
-  // travels (the scrub's speed-dependent gain), starting on top; otherwise a drop lands on top as before
+  // pile-drop-lens: while a carried card is held over this pile and it has opened, the drop slot is the one under the finger
+  // through a lens over the staying cards plus one (the last slot is the bottom), pinned at the hold and at each rest;
+  // otherwise a drop lands on top as before
   useEffect(() => {
     if (readOnly) return;
     dropRegistry.set(zone.id, (x) => {
       const st = useUI.getState();
       if (!st.drag || st.openZone?.id !== zone.id) {
-        dropRel.current = null;
         if (dropLoupe.current !== null) {
           dropLoupe.current = null;
-          useUI.setState({ preview: null, loupe: null });
+          useUI.setState({ preview: null, loupe: null, dropLens: null });
         }
         return {};
       }
       const carried = new Set(st.drag.handles);
       const cards = live.current.zone.cards;
-      const now = performance.now();
-      // the finger has to stay over the zone, so a fast sweep covers the pile in a sweep of about two fifths of the screen
-      if (!dropRel.current) {
-        dropRel.current = new RelativeScrub(slotCount(cards, carried), 0, st.openZone.from ?? { x, t: now }, window.innerWidth * 0.4);
-        // the loupe shows the card at the gap, to make the slot easy to choose (touch and pen; the mouse can see the fan)
+      const staying = cards.filter((c) => !carried.has(c.h));
+      const slots = staying.length + 1;
+      let dl = st.dropLens?.zone === zone.id && st.dropLens.lens.n === slots ? st.dropLens.lens : null;
+      if (!dl) {
+        const box = scrubBox(ref.current);
+        dl = createLens(slots, box.left, box.width, { x, card: uniformIndex(slots, box.left, box.width, x) });
+        useUI.setState({ dropLens: { zone: zone.id, lens: dl } });
+      }
+      if (dropLoupe.current === null) {
+        // the loupe shows the card at the slot, to make it easy to choose (touch and pen; the mouse can see the fan)
         placeLoupe(ref.current, lastPointerType());
         dropLoupe.current = '';
       }
-      const slot = dropRel.current.update({ x, t: now });
+      const slot = dl.indexAt(x);
       // the card the dropped one will sit directly above (the last card for the bottom slot)
-      const staying = cards.filter((c) => !carried.has(c.h));
       const at = staying[Math.min(slot, staying.length - 1)];
       if (at && useUI.getState().loupe && dropLoupe.current !== at.h) {
         dropLoupe.current = at.h;
@@ -224,9 +225,17 @@ export function Pile({
       }
       return { index: slotToIndex(cards, carried, slot) };
     });
+    // a rest pins the lens again under the finger, on the slot it is on
+    pinRegistry.set(zone.id, (x) => {
+      const st = useUI.getState();
+      if (st.dropLens?.zone !== zone.id) return;
+      const box = scrubBox(ref.current);
+      const lens = createLens(st.dropLens.lens.n, box.left, box.width, { x, card: st.dropLens.lens.indexAt(x) });
+      useUI.setState({ dropLens: { zone: zone.id, lens } });
+    });
     return () => {
       dropRegistry.delete(zone.id);
-      dropRel.current = null;
+      pinRegistry.delete(zone.id);
       dropLoupe.current = null;
     };
   }, [zone.id, readOnly]);
@@ -466,8 +475,7 @@ export function FreeZone({
  * pile-scrub-lens: the pile fanned across the board while it is scrubbed, drawn at the lens's own slots (what is drawn is
  * what the finger aims at); the card under the finger is raised and enlarged.
  */
-function LensFan({ zone, decks }: { zone: ZoneView; decks: TableDeckView[] }) {
-  const lens = useUI((s) => s.pileScrub?.lens ?? null);
+function LensFan({ zone, decks, lens, omit }: { zone: ZoneView; decks: TableDeckView[]; lens: Lens | null; omit?: readonly string[] }) {
   const focusH = useUI((s) => (s.preview?.zone === zone.id ? s.preview.h : null));
   const ref = useRef<HTMLDivElement>(null);
   const [geom, setGeom] = useState<{ top: number; cardW: number } | null>(null);
@@ -477,17 +485,19 @@ function LensFan({ zone, decks }: { zone: ZoneView; decks: TableDeckView[] }) {
     const raw = getComputedStyle(wrap.closest('.zone') ?? wrap).getPropertyValue('--card-w').trim();
     setGeom({ top: wrap.getBoundingClientRect().top, cardW: /^[\d.]+px$/.test(raw) ? parseFloat(raw) : 64 });
   }, []);
+  const cards = omit?.length ? zone.cards.filter((c) => !omit.includes(c.h)) : zone.cards;
   return (
     <div
       ref={ref}
       className="pile-fan lens-fan"
       data-testid={`pile-fan-${zone.name}`}
+      data-fan-zone={zone.id}
       aria-hidden
       style={lens && geom ? { position: 'fixed', left: lens.left, width: lens.width + geom.cardW, top: geom.top, right: 'auto', height: geom.cardW * 1.4 + 8 } : { display: 'none' }}
     >
       {lens && geom && (
         <div data-testid={`fan-${zone.name}`} style={{ position: 'relative', width: '100%', height: '100%', ['--card-w' as any]: `${geom.cardW}px` }}>
-          {zone.cards.map((c, i) => {
+          {cards.map((c, i) => {
             const focus = c.h === focusH;
             return (
               <CardFace
@@ -497,7 +507,7 @@ function LensFan({ zone, decks }: { zone: ZoneView; decks: TableDeckView[] }) {
                 className={focus ? 'lens-focus' : ''}
                 style={{
                   position: 'absolute',
-                  left: lens.slot(i).x - lens.left,
+                  left: lens.slot(Math.min(i, lens.n - 1)).x - lens.left,
                   top: 0,
                   zIndex: focus ? 1000 : i + 1,
                   ...(focus ? { transform: 'translateY(-30%) scale(1.5)', transformOrigin: '50% 100%' } : {}),
@@ -530,9 +540,12 @@ export function ZoneBox({
   const over = useUI((s) => s.drag?.over);
   const isOver = over?.kind === 'zone' && over.zone === zone.id;
   const opened = useUI((s) => s.openZone?.id === zone.id);
-  const scrubFan = useUI((s) => s.pileScrub?.zone === zone.id);
-  // pile-drop-slot: a pile also fans out while a carried card is held over it
-  const dropFan = useUI((s) => !!s.drag && s.openZone?.id === zone.id && zone.layout === 'pile' && zone.cards.length > 0);
+  const scrubLens = useUI((s) => (s.pileScrub?.zone === zone.id ? s.pileScrub.lens : null));
+  // pile-drop-lens: a pile also fans out across the board while a carried card is held over it
+  const dropLens = useUI((s) => (s.drag && s.dropLens?.zone === zone.id && s.openZone?.id === zone.id ? s.dropLens.lens : null));
+  const carried = useUI((s) => s.drag?.handles);
+  const scrubFan = !!scrubLens;
+  const dropFan = !!dropLens && zone.layout === 'pile' && zone.cards.length > 0;
   const fanned = scrubFan || dropFan;
   const slim = !!flow && zone.cards.length === 0 && zone.layout !== 'pile' && !isOver;
   const sectionRef = useRef<HTMLElement>(null);
@@ -590,12 +603,7 @@ export function ZoneBox({
           {zone.layout === 'pile' && (
             <div className="pile-wrap">
               <Pile zone={zone} decks={view.decks} onInfo={onInfo} canAct={canAct} readOnly={readOnly} testId={readOnly ? `ov-pile-${zone.name}` : undefined} fanned={fanned && !readOnly} />
-              {scrubFan && !readOnly && <LensFan zone={zone} decks={view.decks} />}
-              {dropFan && !scrubFan && !readOnly && (
-                <div className="pile-fan" data-testid={`pile-fan-${zone.name}`} aria-hidden>
-                  <CardRow zone={{ ...zone, layout: 'spread' }} decks={view.decks} interactive={false} draggable={false} onInfo={onInfo} testId={`fan-${zone.name}`} />
-                </div>
-              )}
+              {(scrubFan || dropFan) && !readOnly && <LensFan zone={zone} decks={view.decks} lens={scrubLens ?? dropLens} omit={scrubFan ? undefined : carried} />}
             </div>
           )}
           {zone.layout === 'spread' &&

@@ -40,7 +40,9 @@ interface UIState {
   drag: DragState | null;
   /** scrub-loupe: set while a touch scrub shows the loupe; `details` after a pause, `row` names the strip row. */
   /** scrub-loupe: the zone widened in place (while carrying cards, or pinned open after a pause). */
-  openZone: { id: string; pinned: boolean; /** pile-drop-slot: where the carrying finger rested when a held drag opened the zone */ from?: { x: number; t: number } } | null;
+  openZone: { id: string; pinned: boolean } | null;
+  /** pile-drop-lens: the lens a carried card's drop slot maps through while a pile is open for a drop. */
+  dropLens: { zone: string; lens: Lens } | null;
   loupe: { y: number; h: number; side: 'top' | 'bottom'; details: boolean; row: string | null } | null;
   /** loupe-view-modes: the chosen loupe view for this session, and (mode 'stay') the card left viewed after release. */
   loupeFace: LoupeFace;
@@ -96,6 +98,7 @@ export const useUI = create<UIState>((set, get) => ({
     set({ loupeFace: next.face, ...(loupe ? { loupe: { ...loupe, details: next.peek } } : {}) });
   },
   openZone: null,
+  dropLens: null,
   sheet: null,
   faceDown: false,
   drawer: null,
