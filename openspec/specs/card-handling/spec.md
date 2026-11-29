@@ -737,7 +737,7 @@ While scrubbing a pile that has cards the player cannot see, the loupe SHALL off
 - **THEN** the loupe shows no "See face-down" chip
 
 ### Requirement: Piles open under a held drag
-While a player carries cards, holding still over a pile that has cards for about 300 ms SHALL fan the pile out in place with a gap showing where the cards would land. The gap SHALL start at the top slot and then follow how far the finger travels, slowly for one slot at a time and quickly to cover the pile. Releasing SHALL drop the cards at that depth, counted from the top, and the pile SHALL collapse. Releasing before the hold, or over an empty pile, SHALL drop the cards on top.
+While a player carries cards, holding still over a pile that has cards for about 300 ms SHALL fan the pile out across the full width of the board, with the drop slot under the finger through a lens pinned where the finger held and again wherever it rests for about 300 ms. Releasing SHALL drop the cards at that slot, counted from the top, and the pile SHALL collapse. Releasing before the hold, or over an empty pile, SHALL drop the cards on top.
 
 #### Scenario: Drop into the middle of a pile
 - **WHEN** a player carries a card over a pile of 30 cards, holds for 300 ms, slides to a slot in the middle and releases
@@ -745,11 +745,11 @@ While a player carries cards, holding still over a pile that has cards for about
 
 #### Scenario: Release without moving
 - **WHEN** a player holds a carried card over a pile until it fans out and releases without moving the finger
-- **THEN** the card is dropped on top of the pile
+- **THEN** the card is dropped at the slot under the finger, which is in the middle of the pile when the finger is over the middle of the board; sliding to the left end drops it on top
 
 #### Scenario: Slow movement steps one slot at a time
-- **WHEN** a player moves the finger slowly after the pile has fanned out
-- **THEN** the gap moves about one slot for every 12 px of finger travel at ordinary speeds, up to about 800 px/s, so any single slot can be chosen; only a real flick covers the pile
+- **WHEN** a player moves the finger within the lens after the pile has fanned out
+- **THEN** each step of about 15 px moves the slot by one, so any single slot can be chosen, and a slide across the board passes through the whole pile
 
 #### Scenario: Pass over a pile
 - **WHEN** a player drags a card across a pile without holding still
@@ -780,3 +780,14 @@ While a pile is scrubbed, the cards around a pinned point SHALL have wide slots,
 #### Scenario: A very large pile
 - **WHEN** a pile has more cards than the board can show at 2 px each outside a full lens
 - **THEN** the lens is smaller and no card is narrower than 2 px
+
+### Requirement: The drop stays on the open pile
+While a pile is open for a drop, a finger inside the row of the fan SHALL keep the drop on that pile even when it is over a neighbouring zone, and moving the finger out of that row SHALL close the pile so the drop goes to whatever is under the finger.
+
+#### Scenario: Slide across a neighbouring zone
+- **WHEN** a player slides the finger along the open pile's fan over a Discard pile beside it and releases there
+- **THEN** the card is dropped into the open pile at that slot, not into the Discard
+
+#### Scenario: Leave the row
+- **WHEN** a player moves the finger out of the fan's row onto another zone
+- **THEN** the pile closes and releasing there drops the card in that zone
