@@ -150,3 +150,64 @@ test('every zone is drawn in the overview with the layout and width it has on th
   expect(onBoard.Discard).toContain('zone-pile');
   await ctx.close();
 });
+
+test('the overview header stays above cards that scroll under it, and a card info sheet opens above the overview (3.1)', async ({ browser }) => {
+  test.setTimeout(90_000);
+  // a short screen, so the overview's content scrolls under its header
+  const { ctx, page } = await newPlayer(browser, 'Alex', { ...PHONE, viewport: { width: 375, height: 300 } });
+  await createTable(page, `Overview layers ${Date.now() % 100000}`, { deck: 'builtin-standard-52' });
+  await draw(page, 'Standard 52', 5);
+  // a spread of cards on the Table, so cards sit in the overview's scrolling content
+  for (let i = 0; i < 4; i++) {
+    await selectHandCard(page, 0);
+    await page.getByRole('button', { name: 'Actions…' }).click();
+    await page.getByRole('button', { name: 'Move to…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table', exact: true }).click();
+    await expect(page.getByTestId('row-Table').locator('[data-h]')).toHaveCount(i + 1);
+  }
+  await page.getByTestId('overview-btn').click();
+  const ov = page.getByTestId('overview');
+  await expect(ov).toBeVisible();
+  const row = ov.getByTestId('ov-row-Table');
+  await expect(row.locator('[data-h]')).toHaveCount(4);
+
+  // scroll so the Table's cards pass under the sticky header, then ask what is on top at the title and the close button
+  await ov.evaluate((el) => {
+    const r = (el.querySelector('[data-testid="ov-row-Table"] [data-h]') as HTMLElement).getBoundingClientRect();
+    const head = (el.querySelector('.ov-top') as HTMLElement).getBoundingClientRect();
+    el.scrollTop += r.top - head.top - 12; // the cards now start 12 px into the header
+  });
+  await page.waitForTimeout(100);
+  const onTop = await ov.evaluate((el) => {
+    const head = el.querySelector('.ov-top') as HTMLElement;
+    const hb = head.getBoundingClientRect();
+    const cards = [...el.querySelectorAll('[data-testid="ov-row-Table"] [data-h]')].map((c) => c.getBoundingClientRect());
+    const y = hb.top + hb.height / 2;
+    // along the header's middle: wherever a card lies under it, the header must be what is on top
+    let covered = 0;
+    let wrong = 0;
+    for (let x = hb.left + 4; x < hb.right - 4; x += 4) {
+      if (!cards.some((c) => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom)) continue;
+      covered += 1;
+      if (!document.elementFromPoint(x, y)?.closest('.ov-top')) wrong += 1;
+    }
+    return { covered, wrong };
+  });
+  expect(onTop.covered, 'the test must put cards under the header').toBeGreaterThan(5);
+  expect(onTop.wrong).toBe(0);
+
+  // tapping a card opens its info above the overview
+  await ov.evaluate((el) => {
+    const r = (el.querySelector('[data-testid="ov-row-Table"] [data-h]') as HTMLElement).getBoundingClientRect();
+    el.scrollTop += r.top - 110; // the first card well below the header, on screen
+  });
+  await page.waitForTimeout(100);
+  const c0 = (await row.locator('[data-h]').first().boundingBox())!;
+  await page.touchscreen.tap(c0.x + 8, c0.y + c0.height / 2);
+  const sheet = page.locator('.overlay .sheet').first();
+  await expect(sheet).toBeVisible();
+  const sb = (await sheet.boundingBox())!;
+  const topEl = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.sheet, .overlay'), { x: sb.x + sb.width / 2, y: sb.y + sb.height / 2 });
+  expect(topEl).toBe(true);
+  await ctx.close();
+});

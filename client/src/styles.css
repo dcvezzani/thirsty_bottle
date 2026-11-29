@@ -443,12 +443,12 @@ input[type='checkbox'] { width: 22px; min-height: 22px; accent-color: var(--acce
 .handoff-people { display: flex; flex-direction: column; gap: 10px; width: min(100%, 360px); }
 .handoff-cover button { border: 3px solid #fff; }
 
-/* table-overview: a full-screen, scrolling, read-only page of everything public at the table (under the loupe, which is z-index 60) */
-.overview { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); color: #fff; padding: 0 12px 24px; touch-action: pan-y; }
+/* table-overview: a full-screen, scrolling, read-only page of everything public at the table. Above the table, below the sheets (50) so a card's info opens over it, and below the loupe (60) */
+.overview { position: fixed; inset: 0; z-index: 45; isolation: isolate; overflow-y: auto; background: var(--bg); color: #fff; padding: 0 12px 24px; touch-action: pan-y; }
 .overview .card-row, .overview .pile { touch-action: pan-y; }
 .overview .free-zone { touch-action: pan-x pan-y; }
 .overview .card { touch-action: none; }
-.overview .ov-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 0; background: var(--bg); }
+.overview .ov-top { position: sticky; top: 0; z-index: 2000; /* above every card in the page (cards use z-indexes up to a few hundred) */ display: flex; align-items: center; gap: 10px; padding: 10px 0; background: var(--bg); }
 .overview h2, .overview h3, .overview h4 { margin: 0; color: #fff; }
 .overview h3 { margin: 16px 0 6px; font-size: 18px; border-bottom: 2px solid rgba(255,255,255,0.5); padding-bottom: 4px; }
 .overview h4 { margin: 8px 0 4px; font-size: 15px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
