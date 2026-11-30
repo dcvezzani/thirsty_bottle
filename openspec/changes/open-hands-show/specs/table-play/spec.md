@@ -1,15 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: Looking at a hand with open hands
-When open hands is on, a seated player viewing another player's table SHALL be able to look at that player's hand without asking, with a "Show" control from the viewed column or the seat sheet, offered while some of its cards are hidden from them, instead of "Ask to see". It SHALL reveal every card currently in that hand to the viewer alone, with no prompt to the owner, and the log SHALL say the viewer peeked at the hand's cards without naming any. While the viewer is looking, the control SHALL read "Hide". Spectators SHALL NOT be offered it.
+When open hands is on, a seated player viewing another player's table SHALL be able to look at that player's hand without asking, with a "Show" control from the viewed column or the seat sheet instead of "Ask to see", offered while some of its cards are hidden from them. It SHALL reveal every card currently in that hand to the viewer alone, with no prompt to the owner, and read "Hide" while the viewer is looking. Spectators SHALL NOT be offered it.
 
 #### Scenario: Show instead of ask
 - **WHEN** open hands is on and Dave views George's table, which holds 6 hidden cards
 - **THEN** Dave's control reads "Show", and tapping it reveals all 6 fronts to Dave alone with no prompt to George
-
-#### Scenario: The log
-- **WHEN** Dave taps "Show"
-- **THEN** every participant sees that Dave peeked at 6 cards in George's hand, and no card is named
 
 #### Scenario: Hide
 - **WHEN** Dave taps "Hide"
@@ -22,6 +18,13 @@ When open hands is on, a seated player viewing another player's table SHALL be a
 #### Scenario: A later card stays hidden
 - **WHEN** George draws a card while Dave is looking
 - **THEN** Dave sees the earlier fronts and a back for the new card, and "Show" is offered again
+
+### Requirement: A look is logged without naming cards
+When a player looks at another's hand with open hands, the log SHALL say that they peeked at that many cards in that player's hand, to every participant, without naming any card.
+
+#### Scenario: The log
+- **WHEN** Dave taps "Show"
+- **THEN** every participant sees that Dave peeked at 6 cards in George's hand, and no card is named
 
 ### Requirement: A look ends when it should
 A player's look at another's hand with open hands SHALL end when they tap "Hide", when they stop viewing that player's table, and when the host turns open hands off.
