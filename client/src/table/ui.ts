@@ -64,6 +64,8 @@ interface UIState {
   arranging: boolean;
   /** player-views: the seat whose table is shown; null = my own. */
   viewSeat: string | null;
+  /** hold-to-view-table: the table to return to when a drag that switched the view ends (the `viewSeat` to restore). */
+  dragReturn: { seat: string | null } | null;
   /** shared-hand-dock: the wide column of the hand dock while viewing another table. */
   handFocus: HandColumn;
   /** Until this time (performance.now) scrub steps wait for the columns to finish resizing. */
@@ -108,6 +110,7 @@ export const useUI = create<UIState>((set, get) => ({
   seeFaceDown: null,
   arranging: false,
   viewSeat: null,
+  dragReturn: null,
   handFocus: 'viewed',
   dockSettleUntil: 0,
   focusHand(col) {

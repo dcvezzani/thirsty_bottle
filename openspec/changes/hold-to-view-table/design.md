@@ -13,6 +13,7 @@ A held drag opens a zone after about 300 ms (`dwellTick` in `drag.ts`), but only
 - **Remembering the way back.** The first time a drag switches the view, the table shown at that moment (`viewSeat`, null for the player's own) is remembered in the UI state (`dragReturn`). Switching again, to a third table or back to the player's own, keeps the same way back.
 - **Going back.** `closeAfterDrag` (called when a drag ends or is cancelled) restores `viewSeat` from `dragReturn` and clears it. Holding over the player's own chip while another table is shown sets `viewSeat` to the remembered table and the drag carries on.
 - **Drop targets.** Nothing changes: a drop is resolved by `targetAt` on the element under the finger, which after the switch is a zone of the shown table. The seat chip of the table now shown is not in the bar; the other chips, including the player's own, are.
+- **A drag that follows its own finger.** Switching tables rebuilds the board and the hand dock, which removes the element that held the finger, so its pointer events stopped and the drag never ended. A drag now also listens at window level for the move, lift and cancel of the pointer that started it (the latest press when the drag begins) and ends there; the element handlers still run first and a second end finds no drag and does nothing.
 - **The finger keeps carrying.** The carried handles are the viewer's own and do not change when the view does, so the drag is not interrupted; only the layout under the finger changes.
 
 ## Risks / Trade-offs

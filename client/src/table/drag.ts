@@ -5,6 +5,7 @@ import { predictMove } from '../store/predict';
 import { useUI, type DropTarget } from './ui';
 import { EdgeScroller, bandSpeed } from './edgeScroll';
 import { pointInRect } from './pileDrop';
+import { holdViewStep } from './holdView';
 
 /** Drop-target resolvers registered by rendered zones: client point → insertion index / free position. */
 export const dropRegistry = new Map<string, (x: number, y: number) => { index?: number; pos?: { x: number; y: number } }>();
@@ -13,7 +14,37 @@ export const pinRegistry = new Map<string, (x: number) => void>();
 
 /** The pointer type of the latest press anywhere (a drag does not carry its own): the loupe is for touch and pen. */
 let lastPointer = 'touch';
-if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType), true);
+let lastPointerId = -1;
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      lastPointer = e.pointerType;
+      lastPointerId = e.pointerId;
+    },
+    true,
+  );
+
+// hold-to-view-table: the board can change under a drag (another player's table replaces my zones and my hand's row is
+// rebuilt), which drops the element that held the finger. The drag follows its own finger at window level, so it still
+// ends where the finger lifts. (Element handlers run first; a second end finds no drag and does nothing.)
+let dragPointer = -1;
+const onWinMove = (e: PointerEvent) => {
+  if (e.pointerId === dragPointer) moveDrag(e.clientX, e.clientY);
+};
+const onWinUp = (e: PointerEvent) => {
+  if (e.pointerId === dragPointer) void endDrag(e.clientX, e.clientY);
+};
+const onWinCancel = (e: PointerEvent) => {
+  if (e.pointerId === dragPointer) cancelDrag();
+};
+function watchWindow(on: boolean) {
+  if (typeof window === 'undefined') return;
+  const f = on ? window.addEventListener.bind(window) : window.removeEventListener.bind(window);
+  f('pointermove', onWinMove as EventListener);
+  f('pointerup', onWinUp as EventListener);
+  f('pointercancel', onWinCancel as EventListener);
+}
 export const lastPointerType = () => lastPointer;
 
 let lastSent = 0;
@@ -136,6 +167,19 @@ function dwellTick() {
       pinRegistry.get(open.id)?.(d.x);
     }
   }
+  // hold-to-view-table: resting over a seat chip shows that player's table, so the cards can be dropped on its zones
+  if (now - rest.t >= OPEN_DWELL_MS && d.over?.kind === 'seat') {
+    const view = useTable.getState().view;
+    const st = useUI.getState();
+    const step = view ? holdViewStep({ view, viewSeat: st.viewSeat, dragReturn: st.dragReturn, overSeat: d.over.seat }) : null;
+    if (step) {
+      useUI.setState({ viewSeat: step.viewSeat, dragReturn: step.dragReturn });
+      rest = { x: d.x, y: d.y, t: now }; // the layout changes under the finger: wait again before opening anything else
+      const cur = useUI.getState().drag;
+      if (cur) useUI.setState({ drag: { ...cur, over: targetAt(cur.x, cur.y) } });
+      return;
+    }
+  }
   if (now - rest.t >= OPEN_DWELL_MS && d.over?.kind === 'zone' && d.over.zone !== open?.id && openable(d.over.zone)) {
     useUI.setState({ openZone: { id: d.over.zone, pinned: false } });
     // evaluate the target now that the zone is open (a resting finger sends no move): the gap and the loupe show at once
@@ -149,10 +193,12 @@ function stopDwell() {
 }
 
 export function startDrag(handles: string[], fromZone: string, x: number, y: number) {
-  useUI.setState({ drag: { handles, fromZone, x, y, over: null }, preview: null, loupe: null, viewed: null });
+  useUI.setState({ drag: { handles, fromZone, x, y, over: null }, preview: null, loupe: null, viewed: null, dragReturn: null });
   rest = { x, y, t: performance.now() };
   pinnedFor = -1;
   stopDwell();
+  dragPointer = lastPointerId;
+  watchWindow(true);
   dwellTimer = setInterval(dwellTick, 60);
   broadcast(x, y);
   edgeWatch(y);
@@ -169,8 +215,12 @@ export function moveDrag(x: number, y: number) {
 /** A drop (or a cancel) closes a zone that the drag opened; a pinned one stays only if the cards went back into it. */
 function closeAfterDrag(droppedInto: string | null) {
   stopDwell();
+  watchWindow(false);
   const open = useUI.getState().openZone;
   if (open && !(open.pinned && open.id === droppedInto)) useUI.setState({ openZone: null });
+  // hold-to-view-table: back to the table that was on screen when the drag began
+  const ret = useUI.getState().dragReturn;
+  if (ret) useUI.setState({ viewSeat: ret.seat, dragReturn: null });
   // pile-drop-lens: the lens and the loupe that followed the slot go with the drag (no scrub is running during a one-finger drag)
   const st = useUI.getState();
   if (st.dropLens) useUI.setState({ dropLens: null });
