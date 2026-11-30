@@ -296,6 +296,23 @@ describe('authorize (2.7)', () => {
     expect(r.request).toBeUndefined();
     expect(hand(eng.state, ALEX.playerId).cards).toEqual([c]);
   });
+  it('open-hands-show: with open hands a player may peek at another hand; turning it off ends every such look but keeps the owner\'s own peeks', () => {
+    const { eng, deckZone } = setup();
+    eng.dispatch({ type: 'draw', zone: deckZone, count: 2, from: 'top' }, SAM.playerId, ctx());
+    const cards = hand(eng.state, SAM.playerId).cards;
+    // with open hands off a peek into someone else's hand is refused
+    expect(() => eng.dispatch({ type: 'peek', cards }, ALEX.playerId, ctx())).toThrow();
+    eng.dispatch({ type: 'settings', openHands: true }, ALEX.playerId, ctx());
+    eng.dispatch({ type: 'peek', cards }, ALEX.playerId, ctx());
+    eng.dispatch({ type: 'peek', cards: [cards[0]] }, SAM.playerId, ctx()); // Sam peeks at his own card
+    expect(cards.every((c) => eng.state.cards[c].peekedBy.includes(ALEX.playerId))).toBe(true);
+    eng.dispatch({ type: 'settings', openHands: false }, ALEX.playerId, ctx());
+    for (const c of cards) expect(eng.state.cards[c].peekedBy).not.toContain(ALEX.playerId);
+    expect(eng.state.cards[cards[0]].peekedBy).toContain(SAM.playerId); // the owner's own peek stays
+    // turning it off again changes nothing, and turning it on does not bring a look back
+    eng.dispatch({ type: 'settings', openHands: true }, ALEX.playerId, ctx());
+    for (const c of cards) expect(eng.state.cards[c].peekedBy).not.toContain(ALEX.playerId);
+  });
   it('turn-based: out-of-turn shared actions are refused, own-hand reorder allowed', () => {
     const { eng, deckZone } = setup();
     eng.dispatch({ type: 'draw', zone: deckZone, count: 3, from: 'top' }, SAM.playerId, ctx());

@@ -1232,7 +1232,17 @@ export function reduce(prev: TableState, action: AnyAction, actor: string | null
       if (action.name) st.name = action.name;
       if (action.visibility) st.visibility = action.visibility;
       if (action.spectatorsAllowed !== undefined) st.spectatorsAllowed = action.spectatorsAllowed;
-      if (action.openHands !== undefined) st.openHands = action.openHands;
+      if (action.openHands !== undefined) {
+        // open-hands-show: with open hands off nobody keeps a look at hands and zones that are not theirs
+        if (st.openHands && !action.openHands) {
+          for (const z of Object.values(s.zones)) {
+            const owner = zoneOwner(s, z);
+            if (!owner) continue;
+            for (const id of z.cards) s.cards[id].peekedBy = s.cards[id].peekedBy.filter((p) => p === owner);
+          }
+        }
+        st.openHands = action.openHands;
+      }
       if (action.playersMaySwitchMode !== undefined) st.playersMaySwitchMode = action.playersMaySwitchMode;
       if (action.idleDays !== undefined) st.idleDays = action.idleDays;
       if (action.locked !== undefined && action.locked !== st.locked) {

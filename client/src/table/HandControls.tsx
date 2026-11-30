@@ -1,19 +1,30 @@
 import type { TableView, ZoneView } from '@vct/shared';
 import { useTable } from '../store/table';
-import { canAskToSee, hasShownCards } from './seeHand';
+import { handLookAction, handLookState, hasShownCards } from './seeHand';
 
-/** request-hand-view: "Ask to see hand" on another player's hand ("Asked…" while waiting for their answer). */
+/**
+ * request-hand-view: "Ask to see hand" on another player's hand ("Asked…" while waiting for their answer).
+ * open-hands-show: with open hands on it is "Show" (look at once, no request) and then "Hide".
+ */
 export function AskToSee({ view, seatId }: { view: TableView; seatId: string | null }) {
-  const state = canAskToSee(view, seatId);
+  const state = handLookState(view, seatId);
   if (!state) return null;
+  const label = { show: 'Show', hide: 'Hide', ask: 'Ask to see', pending: 'Asked…' }[state];
+  const aria = { show: 'Show hand', hide: 'Hide hand', ask: 'Ask to see hand', pending: 'Asked to see hand' }[state];
   return (
     <button
       className="hand-action"
-      aria-label={state === 'pending' ? 'Asked to see hand' : 'Ask to see hand'}
+      aria-label={aria}
       disabled={state === 'pending'}
-      onClick={() => useTable.getState().send({ type: 'seeAsk', seat: seatId! })}
+      onClick={() => {
+        if (state === 'ask') return void useTable.getState().send({ type: 'seeAsk', seat: seatId! });
+        if (state === 'show' || state === 'hide') {
+          const a = handLookAction(view, seatId!, state);
+          if (a) void useTable.getState().send(a);
+        }
+      }}
     >
-      {state === 'pending' ? 'Asked…' : 'Ask to see'}
+      {label}
     </button>
   );
 }

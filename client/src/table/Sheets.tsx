@@ -12,7 +12,7 @@ import { api, imageUrl } from '../lib/api';
 import { MetaList } from '../pages/DeckEditor';
 import { boardZones, findCard, isOthersZone, orderedSelection, useUI, viewingOf, zoneLabel } from './ui';
 import { moveCards } from './drag';
-import { canAskToSee } from './seeHand';
+import { handLookAction, handLookState } from './seeHand';
 import { flipCards, flipSelection } from './flip';
 import { rotateCards, rotateZone } from './rotate';
 import { reverseCards, reverseZone } from './reverse';
@@ -634,12 +634,26 @@ export function SeatSheet({ view, seatId, onClose }: { view: TableView; seatId: 
             View table
           </button>
         )}
-        {/* request-hand-view */}
-        {canAskToSee(view, seat.id) && (
-          <button disabled={canAskToSee(view, seat.id) === 'pending'} onClick={() => act({ type: 'seeAsk', seat: seat.id })}>
-            {canAskToSee(view, seat.id) === 'pending' ? 'Asked…' : 'Ask to see hand'}
-          </button>
-        )}
+        {/* request-hand-view; open-hands-show: Show / Hide instead of asking */}
+        {(() => {
+          const look = handLookState(view, seat.id);
+          if (!look) return null;
+          const label = { show: 'Show hand', hide: 'Hide hand', ask: 'Ask to see hand', pending: 'Asked…' }[look];
+          return (
+            <button
+              disabled={look === 'pending'}
+              onClick={() => {
+                if (look === 'ask') return act({ type: 'seeAsk', seat: seat.id });
+                if (look === 'show' || look === 'hide') {
+                  const a = handLookAction(view, seat.id, look);
+                  if (a) act(a);
+                }
+              }}
+            >
+              {label}
+            </button>
+          );
+        })()}
         {handles.length > 0 && seat.id !== view.me.seatId && selZone && (
           <button className="primary" onClick={() => (moveCards(handles, selZone, `hand:${seat.id}`), onClose())}>
             Pass {handles.length} selected card{handles.length === 1 ? '' : 's'}
@@ -938,7 +952,7 @@ export function SettingsSheet({ view, onClose }: { view: TableView; onClose: () 
             [
               ['locked', 'Locked: no new players can sit down'],
               ['spectatorsAllowed', 'Allow spectators'],
-              ['openHands', 'Open hands: take cards from hands without asking'],
+              ['openHands', 'Open hands: look at and take cards from hands without asking'],
               ['playersMaySwitchMode', 'Any player may switch real-time / turn-based'],
             ] as const
           ).map(([k, label]) => (

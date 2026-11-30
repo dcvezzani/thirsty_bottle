@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CardView, TableView, ZoneView } from '@vct/shared';
-import { canAskToSee, hasShownCards } from './seeHand';
+import { canAskToSee, handLookAction, handLookState, hasShownCards, looksToEnd } from './seeHand';
 import { AskToSee, StopShowingHand } from './HandControls';
 import { Prompts, SeatSheet } from './Sheets';
 import { useTable } from '../store/table';
@@ -92,5 +92,48 @@ describe('stop showing my hand (3.2)', () => {
     rerender(<StopShowingHand hand={hand('s2', [card('a', true, ['pg']), card('b', true)])} />);
     fireEvent.click(screen.getByLabelText('Stop showing my hand'));
     expect(send).toHaveBeenCalledWith({ type: 'unshow', cards: ['a', 'b'] });
+  });
+});
+
+describe('open-hands-show: looking at a hand without asking (2.1)', () => {
+  const open = (over: Record<string, unknown> = {}) => base({ settings: { openHands: true }, ...over });
+  const peeked = (h: string): CardView => ({ ...card(h, true), peeked: true }) as unknown as CardView;
+
+  it('with open hands on the control is Show for a hand with hidden cards, and Hide while any card is peeked at', () => {
+    expect(handLookState(open(), 's1')).toBe('show');
+    expect(handLookState(open({ zones: [hand('s1', [peeked('a'), peeked('b'), card('c', true)]), hand('s2', [card('m', true)])] }), 's1')).toBe('hide');
+    // a card that joined later stays hidden while the viewer is looking: Hide is still what is offered
+    expect(handLookState(open({ zones: [hand('s1', [peeked('a'), card('b', false)]), hand('s2', [card('m', true)])] }), 's1')).toBe('hide');
+  });
+
+  it('never for my own hand, an empty seat, a spectator or a hand with nothing hidden; with open hands off it is the request flow', () => {
+    expect(handLookState(open(), 's2')).toBeNull();
+    expect(handLookState(open(), 's3')).toBeNull();
+    expect(handLookState(open({ me: { playerId: 'x', seatId: null, isHost: false, spectator: true } }), 's1')).toBeNull();
+    expect(handLookState(open({ zones: [hand('s1', [card('a', true)]), hand('s2', [card('m', true)])] }), 's1')).toBeNull();
+    expect(handLookState(base(), 's1')).toBe('ask');
+  });
+
+  it('Show peeks at the hidden cards at once, with no request; Hide stops peeking at the peeked ones', () => {
+    const v = open();
+    expect(handLookAction(v, 's1', 'show')).toEqual({ type: 'peek', cards: ['a', 'b'] });
+    render(<AskToSee view={v} seatId="s1" />);
+    fireEvent.click(screen.getByLabelText('Show hand'));
+    expect(send).toHaveBeenCalledWith({ type: 'peek', cards: ['a', 'b'] });
+    expect(send).not.toHaveBeenCalledWith({ type: 'seeAsk', seat: 's1' });
+    cleanup();
+    send.mockClear();
+    const looking = open({ zones: [hand('s1', [peeked('a'), peeked('b'), card('c', true)]), hand('s2', [card('m', true)])] });
+    expect(handLookAction(looking, 's1', 'hide')).toEqual({ type: 'unpeek', cards: ['a', 'b'] });
+    render(<AskToSee view={looking} seatId="s1" />);
+    expect((screen.getByLabelText('Hide hand') as HTMLButtonElement).textContent).toBe('Hide');
+    fireEvent.click(screen.getByLabelText('Hide hand'));
+    expect(send).toHaveBeenCalledWith({ type: 'unpeek', cards: ['a', 'b'] });
+  });
+
+  it('a look ends when the viewer stops viewing that table: only other hands that are not the one viewed', () => {
+    const v = open({ zones: [hand('s1', [peeked('a'), peeked('b')]), hand('s2', [peeked('m')]), hand('s3', [peeked('z')])] });
+    expect(looksToEnd(v, 's1')).toEqual(['z']); // viewing George: Dave's own hand never counts, George's is kept
+    expect(looksToEnd(v, null).sort()).toEqual(['a', 'b', 'z']); // back on my own table: every look ends
   });
 });

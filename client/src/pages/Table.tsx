@@ -25,6 +25,7 @@ import { ApplySetupSheet, SaveSetupSheet } from '../table/SetupSheets';
 import { Loupe } from '../table/Loupe';
 import { OverviewLayer } from '../table/Overview';
 import { endFaceDown } from '../table/pileFaceDown';
+import { looksToEnd } from '../table/seeHand';
 import { useBoardSize } from '../table/useBoardSize';
 import { SharedCover, useSharedPhone } from '../table/SharedPhone';
 import { useShared } from '../table/sharedPhone';
@@ -185,6 +186,25 @@ function TableScreen({ view }: { view: TableView }) {
   // player-views: whose table is shown (mine by default; spectators start at the first seat)
   const viewSeat = useUI((s) => s.viewSeat);
   const seen = shownSeat(view, viewSeat);
+  // open-hands-show: a look at another player's hand ends when I stop viewing that player's table (or leave the table screen)
+  const endedLooks = useRef(new Set<string>());
+  useEffect(() => {
+    const ending = looksToEnd(view, seen);
+    const live = new Set(ending);
+    for (const h of [...endedLooks.current]) if (!live.has(h)) endedLooks.current.delete(h);
+    const fresh = ending.filter((h) => !endedLooks.current.has(h));
+    if (!fresh.length) return;
+    for (const h of fresh) endedLooks.current.add(h);
+    void useTable.getState().send({ type: 'unpeek', cards: fresh });
+  }, [view, seen]);
+  useEffect(
+    () => () => {
+      const v = useTable.getState().view;
+      const hs = v ? looksToEnd(v, null) : [];
+      if (hs.length) void useTable.getState().send({ type: 'unpeek', cards: hs });
+    },
+    [],
+  );
   const viewingOther = !!seen && seen !== view.me.seatId;
   const seenSeat = view.seats.find((s) => s.id === seen);
   const seenHand = viewingOther ? view.zones.find((z) => z.kind === 'hand' && z.seatId === seen) : undefined;
