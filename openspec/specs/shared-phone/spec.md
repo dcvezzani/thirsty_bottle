@@ -69,3 +69,18 @@ If a guest's identity is lost from the phone, the host SHALL see that guest mark
 #### Scenario: Phone storage cleared
 - **WHEN** the phone's storage is cleared while Sam is a guest
 - **THEN** the host's list of players on this phone marks Sam as not on this phone, and removing Sam frees the seat, or vacates it with Sam's cards kept
+
+### Requirement: The host's seat while the phone is shared
+While a table has guests on a host's phone, the host's seat SHALL be marked "on a shared phone", not "disconnected", for every participant whenever the host is not the connected person, and it SHALL NOT be released by the reconnect grace period in either mode. When those guests are gone, the host's seat SHALL follow the ordinary connection rules again.
+
+#### Scenario: A guest has the phone
+- **WHEN** Dave's phone is connected as his guest Sally
+- **THEN** every participant sees Dave's seat marked "on a shared phone" and not disconnected
+
+#### Scenario: A long pass in real-time mode
+- **WHEN** a guest keeps the phone for longer than the reconnect grace period in a real-time table
+- **THEN** Dave still has his seat, his hand and the host role
+
+#### Scenario: The guests are removed
+- **WHEN** Dave removes his last guest while his phone is connected as Sally and Dave's connection is closed
+- **THEN** Dave's seat follows the ordinary rules, showing as disconnected and expiring after the grace period in real-time mode
