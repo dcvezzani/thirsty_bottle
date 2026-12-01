@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { onboard, createTable, PHONE } from './helpers';
+import { onboard, createTable, draw, PHONE } from './helpers';
 import { lowContrast } from './contrast';
 
 async function start(browser: any, name: string, mode: 'second-finger' | 'stay' = 'second-finger', scheme: 'light' | 'dark' = 'light') {
@@ -148,37 +148,86 @@ test('a 52-card pile is scrubbed by position over the whole board: edge to edge,
   const focused = await page.getByTestId('fan-Standard 52').locator('.lens-focus').first().getAttribute('data-h');
   expect(order.indexOf(focused)).toBe(await shown());
 
+  // pile-fan-order: the top card (the first in the DOM list) is at the right end, so sliding right goes toward the top.
   // fine steps inside the lens: 15 px is one card either way from where the press landed
   await moveTo(c.x);
   const c0 = await shown();
   await moveTo(c.x + 15);
-  expect(await shown()).toBe(c0 + 1);
-  await moveTo(c.x + 30);
-  expect(await shown()).toBe(c0 + 2);
-  await moveTo(c.x - 15);
   expect(await shown()).toBe(c0 - 1);
+  await moveTo(c.x + 30);
+  expect(await shown()).toBe(c0 - 2);
+  await moveTo(c.x - 15);
+  expect(await shown()).toBe(c0 + 1);
 
-  // the whole pile in one slide: the left end is the first card, the right end the last, in order
+  // the whole pile in one slide: the left end is the deepest card, the right end the top card, in order
   await moveTo(box.x + 2);
-  expect(await shown()).toBe(0);
-  let prev = 0;
+  expect(await shown()).toBe(51);
+  let prev = 51;
   for (let x = box.x + 2; x <= box.x + box.width - 60; x += 14) {
     await moveTo(x, 20);
     const i = await shown();
-    expect(i, `at ${Math.round(x)}`).toBeGreaterThanOrEqual(prev);
+    expect(i, `at ${Math.round(x)}`).toBeLessThanOrEqual(prev);
     prev = i;
   }
   await moveTo(box.x + box.width - 4);
-  expect(await shown()).toBe(51);
+  expect(await shown()).toBe(0);
 
   // resting far from the press pins the lens there: 15 px steps are one card each again
   await moveTo(c.x + 120);
   await page.waitForTimeout(450);
   const cr = await shown();
   await moveTo(c.x + 120 + 15);
-  expect(await shown()).toBe(cr + 1);
-  await moveTo(c.x + 120 - 15);
   expect(await shown()).toBe(cr - 1);
+  await moveTo(c.x + 120 - 15);
+  expect(await shown()).toBe(cr + 1);
+  await touch('touchEnd', []);
+  await ctx.close();
+});
+
+test('pile-fan-order: the fan is a tray in the zone\'s style over the pile\'s row, the top card is painted on top, and nothing moves (3.1)', async ({ browser }) => {
+  const { ctx, page, pile } = await start(browser, 'Pile tray');
+  const neighbour = page.locator('section.zone').first();
+  const zoneBefore = await page.locator('section.zone', { has: pile }).boundingBox();
+  const { touch } = await scrubOver(page, pile);
+  const fan = page.getByTestId('pile-fan-Standard 52');
+  await expect(fan).toBeVisible();
+  // a tray styled as a zone: the zone's own dashed border and colour bar, and its name inside
+  await expect(fan).toHaveClass(/fan-tray/);
+  await expect(fan.locator('.zone-name')).toHaveText('Standard 52');
+  const tray = (await fan.boundingBox())!;
+  const z = zoneBefore!;
+  expect(Math.abs(tray.y - z.y)).toBeLessThan(2);
+  expect(Math.abs(tray.height - z.height)).toBeLessThan(2);
+  // nothing moved under it
+  expect(await page.locator('section.zone', { has: pile }).boundingBox()).toEqual(zoneBefore);
+  void neighbour;
+  // the top card is on top of the deeper ones
+  const z0 = await page.getByTestId('fan-Standard 52').locator('[data-h]').first().evaluate((e) => Number(getComputedStyle(e).zIndex));
+  const z51 = await page.getByTestId('fan-Standard 52').locator('[data-h]').last().evaluate((e) => Number(getComputedStyle(e).zIndex));
+  expect(z0).toBeGreaterThan(z51);
+  await touch('touchEnd', []);
+  await ctx.close();
+});
+
+test('pile-fan-order: a small pile is an even spread with no gap wider than a card, the top card at the right end (3.1)', async ({ browser }) => {
+  const { ctx, page, pile } = await start(browser, 'Pile small');
+  await draw(page, 'Standard 52', 45);
+  await expect(pile.locator('.pile-count')).toHaveText('7');
+  const { touch } = await scrubOver(page, pile);
+  const cards = page.getByTestId('fan-Standard 52').locator('[data-h]');
+  await expect(cards).toHaveCount(7);
+  // the card under the finger is enlarged, so measure slots by where each card's layout box starts
+  const xs = await cards.evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetLeft));
+  const w = (await cards.first().boundingBox())!.width;
+  // DOM order is top first, so the top card is the right-most and the gaps between neighbours are equal
+  const sorted = [...xs].sort((a, b) => a - b);
+  expect(xs[0]).toBe(sorted[6]);
+  const steps = sorted.slice(1).map((x, i) => x - sorted[i]);
+  for (const s of steps) {
+    expect(s).toBeGreaterThan(5);
+    expect(s).toBeLessThanOrEqual(w + 1);
+    expect(Math.abs(s - steps[0])).toBeLessThan(1.5);
+  }
   await touch('touchEnd', []);
   await ctx.close();
 });

@@ -15,7 +15,7 @@ import { zoneFocusCard } from './focusCard';
 import { pileCorner, pileShown, zonePad } from './rotation';
 import { quickFlip } from './flip';
 import { slotToIndex } from './pileDrop';
-import { createLens, uniformIndex, type Lens } from './scrubLens';
+import { createLens, mirror, uniformIndex, type Lens } from './scrubLens';
 
 function vibrate(ms: number) {
   try {
@@ -98,7 +98,7 @@ export function Pile({
         {
           hit: () => (live.current.zone.cards.length ? 0 : null),
           // pile-scrub-lens: the card under the finger, through the lens pinned at the press (and again at each rest)
-          scrubAt: (s) => lens.current?.indexAt(s.x + origin.x) ?? null,
+          scrubAt: (s) => (lens.current ? mirror(lens.current.n, lens.current.indexAt(s.x + origin.x)) : null),
           onScrubStart: (i) => {
             // the pile fans out across the board and the loupe shows the card under the finger
             endFaceDown();
@@ -118,7 +118,7 @@ export function Pile({
             // a rest pins the lens again under the finger, on the card it is on, so it can be tuned there
             if (i !== null && lens.current) {
               const box = scrubBox(ref.current);
-              lens.current = createLens(live.current.zone.cards.length, box.left, box.width, { x: s.x + origin.x, card: i });
+              lens.current = createLens(live.current.zone.cards.length, box.left, box.width, { x: s.x + origin.x, card: mirror(live.current.zone.cards.length, i) }, { cardW: box.cardW });
               useUI.setState({ pileScrub: { zone: live.current.zone.id, lens: lens.current } });
             }
           },
@@ -208,7 +208,7 @@ export function Pile({
       let dl = st.dropLens?.zone === zone.id && st.dropLens.lens.n === slots ? st.dropLens.lens : null;
       if (!dl) {
         const box = scrubBox(ref.current);
-        dl = createLens(slots, box.left, box.width, { x, card: uniformIndex(slots, box.left, box.width, x) });
+        dl = createLens(slots, box.left, box.width, { x, card: uniformIndex(slots, box.left, box.width, x) }, { cardW: box.cardW });
         useUI.setState({ dropLens: { zone: zone.id, lens: dl } });
       }
       if (dropLoupe.current === null) {
@@ -216,7 +216,8 @@ export function Pile({
         placeLoupe(ref.current, lastPointerType());
         dropLoupe.current = '';
       }
-      const slot = dl.indexAt(x);
+      // the top slot is at the right end
+      const slot = mirror(slots, dl.indexAt(x));
       // the card the dropped one will sit directly above (the last card for the bottom slot)
       const at = staying[Math.min(slot, staying.length - 1)];
       if (at && useUI.getState().loupe && dropLoupe.current !== at.h) {
@@ -230,7 +231,7 @@ export function Pile({
       const st = useUI.getState();
       if (st.dropLens?.zone !== zone.id) return;
       const box = scrubBox(ref.current);
-      const lens = createLens(st.dropLens.lens.n, box.left, box.width, { x, card: st.dropLens.lens.indexAt(x) });
+      const lens = createLens(st.dropLens.lens.n, box.left, box.width, { x, card: st.dropLens.lens.indexAt(x) }, { cardW: box.cardW });
       useUI.setState({ dropLens: { zone: zone.id, lens } });
     });
     return () => {
@@ -287,7 +288,7 @@ export function Pile({
               // the lens is pinned at the press, on the card a plain layout puts there
               const box = scrubBox(ref.current);
               const n = live.current.zone.cards.length;
-              lens.current = createLens(n, box.left, box.width, { x: e.clientX, card: uniformIndex(n, box.left, box.width, e.clientX) });
+              lens.current = createLens(n, box.left, box.width, { x: e.clientX, card: uniformIndex(n, box.left, box.width, e.clientX) }, { cardW: box.cardW });
               g.g.down(local(e));
             },
             onPointerMove: (e: React.PointerEvent) => g.g.state !== 'idle' && g.g.move(local(e)),
@@ -475,47 +476,80 @@ export function FreeZone({
  * pile-scrub-lens: the pile fanned across the board while it is scrubbed, drawn at the lens's own slots (what is drawn is
  * what the finger aims at); the card under the finger is raised and enlarged.
  */
-function LensFan({ zone, decks, lens, omit }: { zone: ZoneView; decks: TableDeckView[]; lens: Lens | null; omit?: readonly string[] }) {
+function LensFan({ zone, decks, lens, omit, label }: { zone: ZoneView; decks: TableDeckView[]; lens: Lens | null; omit?: readonly string[]; label: string }) {
   const focusH = useUI((s) => (s.preview?.zone === zone.id ? s.preview.h : null));
   const ref = useRef<HTMLDivElement>(null);
-  const [geom, setGeom] = useState<{ top: number; cardW: number } | null>(null);
+  // pile-fan-order: the tray covers the pile's own zone (its box, label included) across the board; the cards sit where the pile's row is
+  const [geom, setGeom] = useState<{ top: number; height: number; rowTop: number; cardW: number; board: { left: number; width: number } } | null>(null);
   useLayoutEffect(() => {
     const wrap = ref.current?.parentElement;
     if (!wrap) return;
-    const raw = getComputedStyle(wrap.closest('.zone') ?? wrap).getPropertyValue('--card-w').trim();
-    setGeom({ top: wrap.getBoundingClientRect().top, cardW: /^[\d.]+px$/.test(raw) ? parseFloat(raw) : 64 });
+    const zoneEl = wrap.closest('.zone') ?? wrap;
+    const raw = getComputedStyle(zoneEl).getPropertyValue('--card-w').trim();
+    const zr = zoneEl.getBoundingClientRect();
+    const board = document.querySelector<HTMLElement>('.board')?.getBoundingClientRect();
+    setGeom({
+      top: zr.top,
+      height: zr.height,
+      rowTop: wrap.getBoundingClientRect().top,
+      cardW: /^[\d.]+px$/.test(raw) ? parseFloat(raw) : 64,
+      board: { left: board?.left ?? 0, width: board?.width ?? window.innerWidth },
+    });
   }, []);
   const cards = omit?.length ? zone.cards.filter((c) => !omit.includes(c.h)) : zone.cards;
   return (
     <div
       ref={ref}
-      className="pile-fan lens-fan"
+      className="pile-fan lens-fan fan-tray"
       data-testid={`pile-fan-${zone.name}`}
       data-fan-zone={zone.id}
       aria-hidden
-      style={lens && geom ? { position: 'fixed', left: lens.left, width: lens.width + geom.cardW, top: geom.top, right: 'auto', height: geom.cardW * 1.4 + 8 } : { display: 'none' }}
+      style={
+        lens && geom
+          ? {
+              position: 'fixed',
+              left: geom.board.left,
+              width: geom.board.width,
+              top: geom.top,
+              right: 'auto',
+              height: geom.height,
+              ['--zone-color' as any]: zone.color,
+            }
+          : { display: 'none' }
+      }
     >
       {lens && geom && (
-        <div data-testid={`fan-${zone.name}`} style={{ position: 'relative', width: '100%', height: '100%', ['--card-w' as any]: `${geom.cardW}px` }}>
-          {cards.map((c, i) => {
-            const focus = c.h === focusH;
-            return (
-              <CardFace
-                key={c.h}
-                card={c}
-                decks={decks}
-                className={focus ? 'lens-focus' : ''}
-                style={{
-                  position: 'absolute',
-                  left: lens.slot(Math.min(i, lens.n - 1)).x - lens.left,
-                  top: 0,
-                  zIndex: focus ? 1000 : i + 1,
-                  ...(focus ? { transform: 'translateY(-30%) scale(1.5)', transformOrigin: '50% 100%' } : {}),
-                }}
-              />
-            );
-          })}
-        </div>
+        <>
+          <div className="zone-label fan-tray-label">
+            <span className="zone-name">{label}</span>
+            <span className="zone-count muted">· {zone.cards.length}</span>
+          </div>
+          <div
+            data-testid={`fan-${zone.name}`}
+            style={{ position: 'absolute', left: lens.left - geom.board.left, top: geom.rowTop - geom.top, width: lens.width + geom.cardW, height: geom.cardW * 1.4 + 8, ['--card-w' as any]: `${geom.cardW}px` }}
+          >
+            {cards.map((c, i) => {
+              const focus = c.h === focusH;
+              const pos = mirror(lens.n, Math.min(i, lens.n - 1));
+              return (
+                <CardFace
+                  key={c.h}
+                  card={c}
+                  decks={decks}
+                  className={focus ? 'lens-focus' : ''}
+                  style={{
+                    position: 'absolute',
+                    left: lens.slot(pos).x - lens.left,
+                    top: 0,
+                    // the top card is on top: the deeper a card, the further back
+                    zIndex: focus ? 1000 : pos + 1,
+                    ...(focus ? { transform: 'translateY(-30%) scale(1.5)', transformOrigin: '50% 100%' } : {}),
+                  }}
+                />
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
@@ -603,7 +637,7 @@ export function ZoneBox({
           {zone.layout === 'pile' && (
             <div className="pile-wrap">
               <Pile zone={zone} decks={view.decks} onInfo={onInfo} canAct={canAct} readOnly={readOnly} testId={readOnly ? `ov-pile-${zone.name}` : undefined} fanned={fanned && !readOnly} />
-              {(scrubFan || dropFan) && !readOnly && <LensFan zone={zone} decks={view.decks} lens={scrubLens ?? dropLens} omit={scrubFan ? undefined : carried} />}
+              {(scrubFan || dropFan) && !readOnly && <LensFan zone={zone} decks={view.decks} lens={scrubLens ?? dropLens} omit={scrubFan ? undefined : carried} label={zone.kind === 'player' ? zoneLabel(view, zone) : zone.name} />}
             </div>
           )}
           {zone.layout === 'spread' &&

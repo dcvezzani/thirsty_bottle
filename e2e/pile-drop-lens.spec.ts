@@ -62,24 +62,24 @@ async function carryAndHold(page: Page) {
   return { target, box, order, shown, moveTo, release, t };
 }
 
-test('a held card fans the pile across the board; the slot is under the finger, from the top at the left end to the bottom at the right end (3.1)', async ({ browser }) => {
+test('a held card fans the pile across the board; the slot is under the finger, from the bottom at the left end to the top at the right end (3.1)', async ({ browser }) => {
   test.setTimeout(120_000);
   const { ctx, page } = await start(browser, 'Pile drop lens');
   const total = await pileCount(page);
   const vp = page.viewportSize()!;
 
-  // the left end is the top slot
+  // pile-fan-order: the right end is the top slot
   let h = await carryAndHold(page);
   expect(h.box.width).toBeGreaterThan(vp.width - 40); // across the board, not squeezed into the pile's zone
-  await h.moveTo(h.box.x + 2);
+  await h.moveTo(h.box.x + h.box.width - 4);
   await h.release();
   expect(await pileCount(page)).toBe(total + 1);
   let named = namedAt(await deckOrder(page));
   expect(named).toEqual([0]);
 
-  // the right end is the bottom slot
+  // the left end is the bottom slot
   h = await carryAndHold(page);
-  await h.moveTo(h.box.x + h.box.width - 4);
+  await h.moveTo(h.box.x + 2);
   await h.release();
   const order = await deckOrder(page);
   named = namedAt(order);
@@ -97,11 +97,11 @@ test('small steps in the lens move one slot each, the loupe follows, resting re-
   await h.moveTo(x0);
   const s0 = await h.shown();
   await h.moveTo(x0 + 15);
-  expect(await h.shown()).toBe(s0 + 1);
+  expect(await h.shown()).toBe(s0 - 1); // right is toward the top
   await h.moveTo(x0 + 30);
-  expect(await h.shown()).toBe(s0 + 2);
+  expect(await h.shown()).toBe(s0 - 2);
   await h.moveTo(x0 - 15);
-  expect(await h.shown()).toBe(s0 - 1);
+  expect(await h.shown()).toBe(s0 + 1);
 
   // the finger is on the card in the fan and the fan raises it
   const focused = await page.getByTestId('fan-Standard 52').locator('.lens-focus').first().getAttribute('data-h');
@@ -112,9 +112,9 @@ test('small steps in the lens move one slot each, the loupe follows, resting re-
   await page.waitForTimeout(450);
   const sr = await h.shown();
   await h.moveTo(x0 + 110 + 15);
-  expect(await h.shown()).toBe(sr + 1);
-  await h.moveTo(x0 + 110 - 15);
   expect(await h.shown()).toBe(sr - 1);
+  await h.moveTo(x0 + 110 - 15);
+  expect(await h.shown()).toBe(sr + 1);
 
   // the drop lands at the slot the loupe pointed at: the card shown is the one the dropped card sits above
   const slot = await h.shown();

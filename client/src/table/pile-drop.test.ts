@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { pointInRect, slotCount, slotToIndex } from './pileDrop';
 import { openable } from './drag';
-import { createLens, uniformIndex } from './scrubLens';
+import { createLens, mirror, uniformIndex } from './scrubLens';
 
 const cards = (...hs: string[]) => hs.map((h) => ({ h }));
 
@@ -31,7 +31,7 @@ describe('pile drop slots (2.1)', () => {
     expect(c.findIndex((x) => x.h === 'b')).toBe(index - before);
   });
 
-  it('the slot is the one under the finger through the lens: the left end is the top, the right end the bottom, steps of 15 px are one slot', () => {
+  it('the slot is the one under the finger through the lens: the right end is the top, the left end the bottom, steps of 15 px are one slot', () => {
     const left = 6;
     const width = 363;
     const c = cards(...Array.from({ length: 30 }, (_, i) => `c${i}`));
@@ -41,12 +41,12 @@ describe('pile drop slots (2.1)', () => {
     const x0 = left + 200;
     const lens = createLens(n, left, width, { x: x0, card: uniformIndex(n, left, width, x0) });
     // the whole pile in one slide, ends included
-    expect(slotToIndex(c, carried, lens.indexAt(left))).toBe(0);
-    expect(slotToIndex(c, carried, lens.indexAt(left + width - 1))).toBe(30); // after the last card: the bottom
+    expect(slotToIndex(c, carried, mirror(n, lens.indexAt(left + width - 1)))).toBe(0); // the top slot is at the right end
+    expect(slotToIndex(c, carried, mirror(n, lens.indexAt(left)))).toBe(30); // after the last card: the bottom, at the left end
     // inside the lens each 15 px is one slot
-    const s0 = lens.indexAt(x0);
-    expect(lens.indexAt(x0 + 15)).toBe(s0 + 1);
-    expect(lens.indexAt(x0 - 15)).toBe(s0 - 1);
+    const s0 = mirror(n, lens.indexAt(x0));
+    expect(mirror(n, lens.indexAt(x0 + 15))).toBe(s0 - 1); // right is toward the top
+    expect(mirror(n, lens.indexAt(x0 - 15))).toBe(s0 + 1);
     // and the index in the full list never lands on the carried card's own place twice
     const idx = [s0 - 1, s0, s0 + 1].map((s) => slotToIndex(c, carried, s));
     expect(new Set(idx).size).toBe(3);

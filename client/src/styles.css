@@ -466,5 +466,8 @@ input[type='checkbox'] { width: 22px; min-height: 22px; accent-color: var(--acce
 .pile.fanned { opacity: 0; }
 .pile-fan { position: absolute; left: 0; top: 0; right: 0; z-index: 3; pointer-events: none; }
 .pile-fan .card-row { pointer-events: none; }
+/* pile-fan-order: the fan is drawn in a tray styled as the pile's own zone, over its row; the real zone does not move */
+.fan-tray { box-sizing: border-box; background: #123d2b; border: 1px dashed var(--felt-line); border-left: 4px solid var(--zone-color); border-radius: 10px; padding: 4px 6px 6px; overflow: visible; }
+.fan-tray-label { display: block; }
 .loupe-chip { flex: none; pointer-events: auto; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 2px solid var(--control-line, #666); background: var(--panel); color: var(--ink); font-weight: 600; touch-action: none; }
 .loupe-chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

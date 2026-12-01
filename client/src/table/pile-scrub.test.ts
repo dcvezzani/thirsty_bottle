@@ -112,11 +112,11 @@ describe('press, move and rest through the lens (2.1)', () => {
     const { g, shown } = harness(60);
     g.down(at(60, 30, 0));
     g.move(at(72, 30, 20));
-    g.move(at(300, 30, 40)); // far across the pile
+    g.move(at(220, 30, 40)); // far across the pile
     const far = shown[shown.length - 1];
     g.tick(500); // the finger has rested past the dwell time
-    g.move(at(315, 30, 520));
-    g.move(at(330, 30, 540));
+    g.move(at(235, 30, 520));
+    g.move(at(250, 30, 540));
     expect(shown[shown.length - 2]).toBe(far + 1);
     expect(shown[shown.length - 1]).toBe(far + 2);
   });

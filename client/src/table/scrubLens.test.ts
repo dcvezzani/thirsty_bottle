@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LENS_CARDS, LENS_SLOT, MIN_SLOT, createLens, uniformIndex } from './scrubLens';
+import { LENS_CARDS, LENS_SLOT, MIN_SLOT, createLens, mirror, uniformIndex } from './scrubLens';
 
 const L0 = 6;
 const W = 363; // a phone board's content width
@@ -78,7 +78,7 @@ describe('scrub lens (1.1)', () => {
     expect(huge.indexAt(L0)).toBe(0);
     expect(huge.indexAt(L0 + W - 0.5)).toBe(399);
     const few = createLens(4, L0, W, { x: L0 + 100, card: 1 });
-    expect(few.slot(0).w).toBeCloseTo(W / 4, 5);
+    expect(few.slot(0).w).toBeCloseTo(64, 5); // a card wide at most
   });
 
   it('a pile that fits only a smaller lens shrinks the lens, never a card below the minimum', () => {
@@ -86,5 +86,45 @@ describe('scrub lens (1.1)', () => {
     for (const s of slots(lens)) expect(s.w).toBeGreaterThanOrEqual(MIN_SLOT - 1e-6);
     const wide = slots(lens).filter((s) => s.w > MIN_SLOT + 1);
     expect(wide.length).toBeGreaterThan(0);
+  });
+
+  it('a pile that fits is an even spread from the left edge, no slot wider than a card', () => {
+    const lens = createLens(7, L0, W, { x: L0 + 200, card: 3 }, { cardW: 64 });
+    const w = slots(lens).map((s) => s.w);
+    for (const x of w) expect(x).toBeCloseTo(w[0], 5);
+    expect(w[0]).toBeLessThanOrEqual(64);
+    expect(lens.slot(0).x).toBeCloseTo(L0, 5);
+    // a press to the right of the end of the spread clamps to the last position (the top card)
+    expect(lens.indexAt(L0 + W - 1)).toBe(6);
+    expect(lens.indexAt(L0)).toBe(0);
+    // pins are ignored: nothing moves
+    const other = createLens(7, L0, W, { x: L0 + 10, card: 0 }, { cardW: 64 });
+    expect(other.slot(3).x).toBeCloseTo(lens.slot(3).x, 5);
+  });
+
+  it('with a lens no slot is wider than a card, widths narrow away from the pin and fill the board', () => {
+    for (const n of [25, 30, 52, 104]) {
+      for (const x of [L0 + 5, L0 + 120, L0 + 220, L0 + W - 5]) {
+        const lens = createLens(n, L0, W, { x, card: uniformIndex(n, L0, W, x) }, { cardW: 64 });
+        const ss = slots(lens);
+        let sum = 0;
+        for (const s of ss) {
+          expect(s.w).toBeLessThanOrEqual(64 + 1e-6);
+          expect(s.w).toBeGreaterThanOrEqual(MIN_SLOT - 1e-6);
+          sum += s.w;
+        }
+        expect(sum, `n=${n} x=${x}`).toBeCloseTo(W, 4);
+        // widths never grow moving away from the widest slot, in either direction
+        const widest = ss.reduce((b, s, i) => (s.w > ss[b].w + 1e-6 ? i : b), 0);
+        for (let i = widest + 1; i < n; i++) expect(ss[i].w).toBeLessThanOrEqual(ss[i - 1].w + 1e-6);
+        for (let i = widest - 1; i >= 0; i--) expect(ss[i].w).toBeLessThanOrEqual(ss[i + 1].w + 1e-6);
+      }
+    }
+  });
+
+  it('the order is mirrored: card 0 (the top) is at the right end, and mapping back is the same function', () => {
+    expect(mirror(52, 0)).toBe(51);
+    expect(mirror(52, 51)).toBe(0);
+    for (let i = 0; i < 52; i++) expect(mirror(52, mirror(52, i))).toBe(i);
   });
 });
