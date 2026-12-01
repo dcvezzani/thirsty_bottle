@@ -121,3 +121,38 @@ test('a guest whose identity is lost from the phone is flagged to the host and c
   await expect(alex.page.getByTestId('phone-guest-Sam')).toHaveCount(0);
   await alex.ctx.close();
 });
+
+
+test('while a guest has the phone the host\'s seat shows as on a shared phone for everyone, not disconnected (3.1)', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const alex = await newPlayer(browser, 'Alex', PHONE);
+  const remy = await newPlayer(browser, 'Remy', PHONE);
+  const name = `Host seat ${Date.now() % 100000}`;
+  await createTable(alex.page, name, { deck: 'builtin-standard-52' });
+  await joinTable(remy.page, name);
+  await alex.page.getByRole('button', { name: 'Table settings' }).click();
+  await addGuest(alex.page, 'Sally');
+  await closeSheet(alex.page);
+
+  // the phone changes to Sally: Alex's connection closes
+  await alex.page.getByTestId('who-playing').click();
+  await alex.page.getByRole('button', { name: 'Sally', exact: true }).click();
+  await alex.page.getByRole('button', { name: /I'm Sally/ }).click();
+  await expect(alex.page.getByTestId('row-hand')).toBeVisible();
+
+  // Remy sees Alex's seat as on a shared phone (also after the 5 s before a seat counts as disconnected), never as away
+  const chip = remy.page.getByTestId('seat-Alex');
+  await expect(chip).toHaveAttribute('aria-label', /on a shared phone/);
+  await remy.page.waitForTimeout(6500);
+  await expect(chip).toHaveAttribute('aria-label', /on a shared phone/);
+  await expect(chip).not.toHaveAttribute('aria-label', /disconnected/);
+  await expect(chip).not.toHaveClass(/away/);
+
+  // back on Alex's own identity the seat is plain again
+  await alex.page.getByTestId('who-playing').click();
+  await alex.page.getByRole('button', { name: 'Alex', exact: true }).click();
+  await alex.page.getByRole('button', { name: /I'm Alex/ }).click();
+  await expect(chip).not.toHaveAttribute('aria-label', /on a shared phone/);
+  await alex.ctx.close();
+  await remy.ctx.close();
+});

@@ -88,6 +88,19 @@ export class TableSession {
     return this.state.seats.some((x) => x.playerId === pid);
   }
 
+  /** shared-phone-host-seat: the players whose phone has guests playing on it at this table. */
+  phoneHosts(): Set<string> {
+    const out = new Set<string>();
+    for (const g of this.app.players.guestsOfTable(this.id)) {
+      const owner = this.app.players.get(g)?.guestOf;
+      if (owner) out.add(owner);
+    }
+    return out;
+  }
+  hostsGuests(pid: string) {
+    return this.phoneHosts().has(pid);
+  }
+
   private connectedSet(): Set<string> {
     return new Set(this.participants().filter((p) => this.app.hub.isConnected(p)));
   }
@@ -98,6 +111,7 @@ export class TableSession {
       version: this.version,
       connected: this.connectedSet(),
       markedDisconnected: this.marked,
+      phoneHosts: this.phoneHosts(),
       undoFor: (pid) =>
         this.engine.undo && this.engine.undo.actor === pid ? Math.max(0, 10_000 - (now - this.engine.undo.at)) : 0,
       newerVersion: (deckId) => this.app.decks?.hasNewerVersion(this.state.decks[deckId]) ?? false,
@@ -199,6 +213,7 @@ export class TableSession {
     const expire = setTimeout(() => {
       if (this.state.mode === 'turn') return; // async-turns: seats are kept in turn-based mode
       if (this.state.guests.includes(pid)) return; // pass-and-play: a guest's seat stays until the host removes it
+      if (this.hostsGuests(pid)) return; // shared-phone-host-seat: so does the seat of the host whose phone the guests are on
       this.timers.delete(pid);
       this.marked.delete(pid);
       if (!this.closed && this.isParticipant(pid) && !this.app.hub.isConnected(pid)) {

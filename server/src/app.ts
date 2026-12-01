@@ -167,6 +167,7 @@ export class App {
 
   /** pass-and-play: release a guest's seat and delete the guest. */
   removeGuest(s: TableSession | undefined, guestId: string) {
+    const owner = this.players.get(guestId)?.guestOf;
     if (s && s.isParticipant(guestId)) {
       s.apply({ type: 'seatLeave', playerId: guestId, reason: 'kicked' }, null);
       s.detachViewer(guestId);
@@ -174,6 +175,8 @@ export class App {
     if (s) this.playerLeftTable(guestId, s.id);
     this.hub.send(guestId, { t: 'table.left', tableId: s?.id ?? '', reason: 'kicked' });
     this.players.deleteGuest(guestId);
+    // shared-phone-host-seat: an owner who is away when their last guest goes follows the ordinary rules from now: a fresh grace period
+    if (s && owner && s.isParticipant(owner) && !this.hub.isConnected(owner) && !s.hostsGuests(owner)) s.onDisconnected(owner);
   }
 
   async loadDeckOntoTable(s: TableSession, pid: string, deckId: string, shareToken?: string): Promise<void> {

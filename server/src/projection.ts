@@ -32,6 +32,8 @@ export interface ProjectionExtras {
   connected: ReadonlySet<string>;
   /** Players disconnected long enough to be marked as disconnected. */
   markedDisconnected: ReadonlySet<string>;
+  /** shared-phone-host-seat: players who have guests playing on their phone at this table. */
+  phoneHosts: ReadonlySet<string>;
   undoFor: (playerId: string) => number; // ms left, 0 if none
   newerVersion: (deckId: string) => boolean;
   /** player-views: live viewing presence. */
@@ -161,6 +163,7 @@ export class Viewer {
       connected: !!st.playerId && x.connected.has(st.playerId),
       disconnected: !!st.playerId && x.markedDisconnected.has(st.playerId),
       guest: !!st.playerId && s.guests.includes(st.playerId),
+      phoneHost: !!st.playerId && x.phoneHosts.has(st.playerId),
       handCount: s.zones[handZoneId(st.id)]?.cards.length ?? 0,
       zoneCounts: s.zoneOrder
         .map((id) => s.zones[id])

@@ -72,6 +72,8 @@ export interface SeatView {
   disconnected: boolean;
   /** pass-and-play: a guest on the host's phone. */
   guest: boolean;
+  /** pass-and-play: the player whose phone guests are playing on (their seat shows as on a shared phone, not disconnected). */
+  phoneHost: boolean;
   handCount: number;
   /** Card count of each of the seat's per-player zones, in board order. */
   zoneCounts: { zone: string; name: string; count: number }[];

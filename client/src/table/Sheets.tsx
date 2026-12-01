@@ -565,7 +565,7 @@ export function SeatSheet({ view, seatId, onClose }: { view: TableView; seatId: 
       {(() => {
         const status = [
           view.hostId === seat.playerId && seat.playerId ? 'host' : '',
-          seat.guest && !seat.connected ? 'on a shared phone' : seat.disconnected ? 'disconnected' : seat.playerId && !seat.connected ? 'reconnecting' : '',
+          (seat.guest || seat.phoneHost) && !seat.connected ? 'on a shared phone' : seat.disconnected ? 'disconnected' : seat.playerId && !seat.connected ? 'reconnecting' : '',
           viewingOf(view, seat.playerId) ?? '',
         ].filter(Boolean);
         return status.length ? (

@@ -136,3 +136,48 @@ describe('pass-and-play: guest players', () => {
     expect(a.table!.seats.find((s) => s.name === 'Sam')!.guest).toBe(true);
   });
 });
+
+describe('shared-phone-host-seat (1.1)', () => {
+  const fakeSetup = async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true });
+    return setup();
+  };
+
+  it('the host\'s seat is flagged and survives the real-time grace period while a guest has the phone', async () => {
+    const { a, b, tid, table } = await fakeSetup();
+    const g = await addGuest(tid, a, 'Sally');
+    a.close(); // the phone switches to Sally: the host's connection closes
+    const gc = new Client(srv, g.body.token, g.body.player.id, 'Sally');
+    await gc.open();
+    await gc.req({ t: 'table.join', tableId: tid });
+    await vi.advanceTimersByTimeAsync(6_000);
+    await until(() => b.table!.seats.find((s) => s.name === 'Alex')?.disconnected === true);
+    expect(b.table!.seats.find((s) => s.name === 'Alex')).toMatchObject({ phoneHost: true, guest: false });
+    expect(b.table!.seats.find((s) => s.name === 'Remy')!.phoneHost).toBe(false);
+    await vi.advanceTimersByTimeAsync(5 * 60_000); // far past the two minute grace
+    expect(table().isSeated(a.id)).toBe(true);
+    expect(table().state.hostId).toBe(a.id);
+    gc.close();
+  });
+
+  it('after the last guest is removed a host who is away follows the ordinary rules, with a fresh grace period', async () => {
+    const { a, tid, table } = await fakeSetup();
+    const g = await addGuest(tid, a, 'Sally');
+    a.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    const del = await fetch(`${srv.url}/api/tables/${tid}/guests/${g.body.player.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${a.token}` } });
+    expect(del.status).toBe(200);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(table().isSeated(a.id)).toBe(true); // not before a fresh grace period has run out
+    await vi.advanceTimersByTimeAsync(90_000);
+    await until(() => !table().isSeated(a.id));
+  });
+
+  it('a host who is connected is not flagged as away, and a table without guests has no flag', async () => {
+    const { a, b, tid } = await setup();
+    expect(b.table!.seats.some((s) => s.phoneHost)).toBe(false);
+    await addGuest(tid, a, 'Sally');
+    await until(() => b.table!.seats.find((s) => s.name === 'Alex')?.phoneHost === true);
+    expect(b.table!.seats.find((s) => s.name === 'Alex')!.connected).toBe(true);
+  });
+});
