@@ -691,11 +691,19 @@ The card SHALL fill the loupe's height up to the width available. Details SHALL 
 - **THEN** the card in the loupe is as tall as the loupe leaves room for, not capped at a small size
 
 ### Requirement: Scrub a pile in place
-A sideways slide on a pile SHALL fan the pile out across the full width of the board and scrub through every card with the loupe, the top card at the left end and the last at the right end. The card under the finger SHALL be the one shown, highlighted in the fan, so the whole pile can be scrubbed in one slide however big it is. The pile SHALL collapse when the finger lifts, unless the Card loupe preference is "Stay open", and a scrub SHALL NOT change the cards.
+A sideways slide on a pile SHALL fan the pile out across the board and scrub through every card with the loupe, the deepest card at the left end and the top card at the right end, each card painted over the one to its left. The card under the finger SHALL be the one shown, highlighted in the fan, so the whole pile can be scrubbed in one slide however big it is. The pile SHALL collapse when the finger lifts, unless the Card loupe preference is "Stay open", and a scrub SHALL NOT change the cards.
 
 #### Scenario: Slide across a pile
 - **WHEN** a player slides sideways across a pile of 30 cards
-- **THEN** the pile fans out across the board, each card in turn appears in the loupe as the finger passes it, and on release the pile collapses with its order and faces unchanged
+- **THEN** the pile fans out across the board with the top card at the right end, each card in turn appears in the loupe as the finger passes it, and on release the pile collapses with its order and faces unchanged
+
+#### Scenario: Sliding left goes deeper
+- **WHEN** a player slides the finger left over an open fan
+- **THEN** the loupe moves to cards deeper in the pile, and sliding right returns toward the top card
+
+#### Scenario: The press lands on the card under the finger
+- **WHEN** a player presses a pile that sits at the left edge of the board
+- **THEN** the loupe starts on the card at that spot in the fan, a deep one, and not on the top card
 
 #### Scenario: Slow movement steps card by card
 - **WHEN** a player moves the finger within the lens of a pile of 52 cards
@@ -703,7 +711,7 @@ A sideways slide on a pile SHALL fan the pile out across the full width of the b
 
 #### Scenario: A fast sweep covers the pile
 - **WHEN** a player slides across the width of the board over a pile of 52 cards
-- **THEN** the loupe passes through the whole pile, from the first card at the left end to the last card at the right end
+- **THEN** the loupe passes through the whole pile, from the deepest card at the left end to the top card at the right end
 
 #### Scenario: Pull still takes the top card
 - **WHEN** a player pulls up or out from a pile instead of sliding sideways
@@ -737,15 +745,19 @@ While scrubbing a pile that has cards the player cannot see, the loupe SHALL off
 - **THEN** the loupe shows no "See face-down" chip
 
 ### Requirement: Piles open under a held drag
-While a player carries cards, holding still over a pile that has cards for about 300 ms SHALL fan the pile out across the full width of the board, with the drop slot under the finger through a lens pinned where the finger held and again wherever it rests for about 300 ms. Releasing SHALL drop the cards at that slot, counted from the top, and the pile SHALL collapse. Releasing before the hold, or over an empty pile, SHALL drop the cards on top.
+While a player carries cards, holding still over a pile that has cards for about 300 ms SHALL fan the pile out across the board in the same order as a scrub, with the drop slot under the finger through a lens pinned where the finger held and again wherever it rests for about 300 ms. Releasing SHALL drop the cards at that slot, counted from the top, which is at the right end, and the pile SHALL collapse. Releasing before the hold, or over an empty pile, SHALL drop the cards on top.
 
 #### Scenario: Drop into the middle of a pile
 - **WHEN** a player carries a card over a pile of 30 cards, holds for 300 ms, slides to a slot in the middle and releases
 - **THEN** the card is inserted at that depth in the pile and the pile collapses
 
+#### Scenario: The top slot is at the right
+- **WHEN** a player slides the finger to the right end of the open fan and releases
+- **THEN** the card is dropped on top of the pile, and releasing at the left end drops it at the bottom
+
 #### Scenario: Release without moving
 - **WHEN** a player holds a carried card over a pile until it fans out and releases without moving the finger
-- **THEN** the card is dropped at the slot under the finger, which is in the middle of the pile when the finger is over the middle of the board; sliding to the left end drops it on top
+- **THEN** the card is dropped at the slot under the finger, which is in the middle of the pile when the finger is over the middle of the fan
 
 #### Scenario: Slow movement steps one slot at a time
 - **WHEN** a player moves the finger within the lens after the pile has fanned out
@@ -767,10 +779,10 @@ While a carried card is held over an open pile, the loupe SHALL show the card at
 - **THEN** the loupe shows the card at the gap, starting with the top card, and follows it card by card
 
 ### Requirement: A lens refines a pile scrub
-While a pile is scrubbed, the cards around a pinned point SHALL have wide slots, about 15 px each and about six cards across, and the other cards SHALL be compressed so the whole pile still spans the board. The lens SHALL be pinned where the finger presses and pinned again where the finger rests for about 300 ms. No slot SHALL be narrower than 2 px, so a pile too big for the width gets a smaller lens.
+When a pile has too many cards for every card to have a 15 px slot across the board, the cards around a pinned point SHALL have 15 px slots, about six cards across, and slots SHALL narrow smoothly away from it so the whole pile still spans the board. The lens SHALL be pinned where the finger presses and pinned again where it rests for about 300 ms. No slot SHALL be narrower than 2 px, so a pile too big for the width gets a smaller lens.
 
 #### Scenario: Fine-tune inside the lens
-- **WHEN** a player presses on a pile and moves the finger a short way
+- **WHEN** a player presses on a pile of 52 cards and moves the finger a short way
 - **THEN** each step of about 15 px near where it pressed moves the loupe by one card
 
 #### Scenario: Rest to re-pin
@@ -791,3 +803,29 @@ While a pile is open for a drop, a finger inside the row of the fan SHALL keep t
 #### Scenario: Leave the row
 - **WHEN** a player moves the finger out of the fan's row onto another zone
 - **THEN** the pile closes and releasing there drops the card in that zone
+
+### Requirement: A pile's fan has no gaps
+No slot in a pile's fan SHALL be wider than one card, so the cards never leave a gap wider than a card. A pile whose cards all fit the board with slots of at least 15 px SHALL be drawn as an evenly spaced spread, starting at the board's left edge, with no lens. A pile too big for that SHALL use the lens.
+
+#### Scenario: A small pile
+- **WHEN** a player scrubs a pile of 7 cards
+- **THEN** the fan is an even spread of 7 cards with equal spacing, the top card at its right end, and no empty stretch inside it
+
+#### Scenario: A medium pile
+- **WHEN** a player scrubs a pile of 30 cards on a narrow screen
+- **THEN** every card's slot is no wider than a card and the spacing narrows smoothly from the finger outwards, with no large uneven gaps
+
+#### Scenario: Press past the end of a small spread
+- **WHEN** a player presses a pile of 7 cards at a spot to the right of the end of its spread
+- **THEN** the top card is the one shown
+
+### Requirement: The fan sits in its zone's tray
+While a pile is fanned for a scrub or a drop, the fan SHALL be drawn inside a tray in the pile zone's own style, with its border, colour and name, spanning the board over the pile's row, so the zone appears to expand to hold the fan. The surrounding layout SHALL NOT move, and the tray SHALL go away with the fan.
+
+#### Scenario: The zone holds its fan
+- **WHEN** a player scrubs the Discard pile
+- **THEN** the fan is inside a tray with the Discard zone's border, colour and name, rather than floating over other zones
+
+#### Scenario: Nothing moves
+- **WHEN** a pile is fanned in a row with other zones
+- **THEN** the other zones stay where they are and the pile stays under the finger
